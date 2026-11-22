@@ -1,0 +1,20 @@
+package com.example.pagoflex
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.example.pagoflex.navigation.AppNavHost
+import com.example.pagoflex.ui.theme.PagoFlexTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            PagoFlexTheme {
+                AppNavHost()
+            }
+        }
+    }
+}

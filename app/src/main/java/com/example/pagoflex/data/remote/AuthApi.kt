@@ -1,0 +1,17 @@
+package com.example.pagoflex.data.remote
+
+import com.example.pagoflex.data.remote.dto.LoginRequest
+import com.example.pagoflex.data.remote.dto.LoginResponse
+import com.example.pagoflex.data.remote.dto.RegistroRequest
+import com.example.pagoflex.data.remote.dto.RegistroResponse
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.POST
+
+interface AuthApi {
+    @POST("api/auth/login")
+    suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
+
+    @POST("api/auth/registro")
+    suspend fun registro(@Body request: RegistroRequest): Response<RegistroResponse>
+}

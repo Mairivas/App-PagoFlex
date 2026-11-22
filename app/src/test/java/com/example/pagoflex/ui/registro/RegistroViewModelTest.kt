@@ -1,0 +1,163 @@
+package com.example.pagoflex.ui.registro
+
+import com.example.pagoflex.data.repository.AuthRepository
+import com.example.pagoflex.data.remote.dto.RegistroResponse
+import com.example.pagoflex.data.remote.dto.UsuarioDto
+import io.mockk.coEvery
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.Result
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RegistroViewModelTest {
+
+    private val authRepository = mockk<AuthRepository>(relaxed = true)
+    private lateinit var viewModel: RegistroViewModel
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        viewModel = RegistroViewModel(authRepository)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `validateRut vacío retorna false y setea error`() = runTest {
+        val result = viewModel.validateRut("")
+        assertFalse(result)
+        assertEquals("Ingrese su RUT", viewModel.rutError.first())
+    }
+
+    @Test
+    fun `validateRut inválido retorna false y setea error`() = runTest {
+        val result = viewModel.validateRut("12345678-9")
+        assertFalse(result)
+        assertEquals("RUT inválido", viewModel.rutError.first())
+    }
+
+    @Test
+    fun `validateRut válido retorna true y limpia error`() = runTest {
+        val result = viewModel.validateRut("15.345.678-K")
+        assertTrue(result)
+        assertNull(viewModel.rutError.first())
+    }
+
+    @Test
+    fun `validateNombres vacío retorna false`() = runTest {
+        val result = viewModel.validateNombres("")
+        assertFalse(result)
+        assertEquals("Ingrese sus nombres", viewModel.nombresError.first())
+    }
+
+    @Test
+    fun `validateNombres muy corto retorna false`() = runTest {
+        val result = viewModel.validateNombres("A")
+        assertFalse(result)
+        assertEquals("Nombres muy cortos", viewModel.nombresError.first())
+    }
+
+    @Test
+    fun `validateNombres válido retorna true`() = runTest {
+        val result = viewModel.validateNombres("Camila")
+        assertTrue(result)
+        assertNull(viewModel.nombresError.first())
+    }
+
+    @Test
+    fun `validateCorreo inválido retorna false`() = runTest {
+        val result = viewModel.validateCorreo("correo-invalido")
+        assertFalse(result)
+        assertEquals("Correo inválido", viewModel.correoError.first())
+    }
+
+    @Test
+    fun `validateTelefono inválido retorna false`() = runTest {
+        val result = viewModel.validateTelefono("1234567")
+        assertFalse(result)
+        assertEquals("Teléfono inválido (9 dígitos)", viewModel.telefonoError.first())
+    }
+
+    @Test
+    fun `validateClave sin mayúscula retorna false`() = runTest {
+        val result = viewModel.validateClave("clave123!")
+        assertFalse(result)
+        assertEquals("Debe tener una mayúscula", viewModel.claveError.first())
+    }
+
+    @Test
+    fun `validateClave sin minúscula retorna false`() = runTest {
+        val result = viewModel.validateClave("CLAVE123!")
+        assertFalse(result)
+        assertEquals("Debe tener una minúscula", viewModel.claveError.first())
+    }
+
+    @Test
+    fun `validateClave sin número retorna false`() = runTest {
+        val result = viewModel.validateClave("Clave!!!")
+        assertFalse(result)
+        assertEquals("Debe tener un número", viewModel.claveError.first())
+    }
+
+    @Test
+    fun `validateClave sin símbolo retorna false`() = runTest {
+        val result = viewModel.validateClave("Clave123")
+        assertFalse(result)
+        assertEquals("Debe tener un símbolo (!@#$%^&*)", viewModel.claveError.first())
+    }
+
+    @Test
+    fun `validateClave válida retorna true`() = runTest {
+        val result = viewModel.validateClave("Clave123!")
+        assertTrue(result)
+        assertNull(viewModel.claveError.first())
+    }
+
+    @Test
+    fun `validateConfirmarClave no coincide retorna false`() = runTest {
+        val result = viewModel.validateConfirmarClave("Clave123!", "Clave123?")
+        assertFalse(result)
+        assertEquals("Las claves no coinciden", viewModel.confirmarClaveError.first())
+    }
+
+    @Test
+    fun `registro exitoso emite Success`() = runTest {
+        val usuario = UsuarioDto(1, "15345678K", "Camila", "Rojas", "camila@correo.cl", "912345678", "Santiago", "USUARIO_FINAL", 1)
+        val response = RegistroResponse("Usuario registrado", usuario)
+
+        coEvery { authRepository.registro(
+            "15345678K", "Camila", "Rojas", "camila@correo.cl", "912345678", "Santiago", "Clave123!", "Clave123!"
+        ) } returns kotlin.Result.success(response)
+
+        viewModel.registro(
+            rut = "15.345.678-K",
+            nombres = "Camila",
+            apellidos = "Rojas",
+            correo = "camila@correo.cl",
+            telefono = "912345678",
+            comuna = "Santiago",
+            clave = "Clave123!",
+            confirmarClave = "Clave123!"
+        )
+
+        val estado = viewModel.uiState.value
+        assertTrue(estado is RegistroUiState.Success)
+        assertEquals("Usuario registrado", (estado as RegistroUiState.Success).response.mensaje)
+    }
+}
