@@ -2,7 +2,6 @@ package com.example.pagoflex.ui.registro
 
 import com.example.pagoflex.data.repository.AuthRepository
 import com.example.pagoflex.data.remote.dto.RegistroResponse
-import com.example.pagoflex.data.remote.dto.UsuarioDto
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -137,13 +136,12 @@ class RegistroViewModelTest {
     }
 
     @Test
-    fun `registro exitoso emite Success`() = runTest {
-        val usuario = UsuarioDto(1, "15345678K", "Camila", "Rojas", "camila@correo.cl", "912345678", "Santiago", "USUARIO_FINAL", 1)
-        val response = RegistroResponse("Usuario registrado", usuario)
+    fun `registro exitoso envia el telefono con formato y emite Success`() = runTest {
+        val respuesta = RegistroResponse(1L, "15.345.678-K", "Camila", "Rojas", "camila@correo.cl", "+56 9 1234 5678", "Santiago", "USUARIO_FINAL")
 
         coEvery { authRepository.registro(
-            "15345678K", "Camila", "Rojas", "camila@correo.cl", "912345678", "Santiago", "Clave123!", "Clave123!"
-        ) } returns kotlin.Result.success(response)
+            "15345678K", "Camila", "Rojas", "camila@correo.cl", "+56 9 1234 5678", 1L, "Clave123!", "Clave123!"
+        ) } returns kotlin.Result.success(respuesta)
 
         viewModel.registro(
             rut = "15.345.678-K",
@@ -151,13 +149,26 @@ class RegistroViewModelTest {
             apellidos = "Rojas",
             correo = "camila@correo.cl",
             telefono = "912345678",
-            comuna = "Santiago",
+            comunaId = 1L,
             clave = "Clave123!",
             confirmarClave = "Clave123!"
         )
 
         val estado = viewModel.uiState.value
         assertTrue(estado is RegistroUiState.Success)
-        assertEquals("Usuario registrado", (estado as RegistroUiState.Success).response.mensaje)
+        assertEquals("Camila", (estado as RegistroUiState.Success).response.nombres)
+    }
+
+    @Test
+    fun `registro sin comuna no llama al repositorio`() = runTest {
+        viewModel.registro("15.345.678-K", "Camila", "Rojas", "camila@correo.cl", "912345678", null, "Clave123!", "Clave123!")
+
+        assertEquals(RegistroUiState.Idle, viewModel.uiState.value)
+        assertEquals("Seleccione su comuna", viewModel.comunaError.value)
+    }
+
+    @Test
+    fun `validateTelefono que no empieza con 9 retorna false`() = runTest {
+        assertFalse(viewModel.validateTelefono("812345678"))
     }
 }

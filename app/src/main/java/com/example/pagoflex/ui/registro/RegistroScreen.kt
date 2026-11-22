@@ -11,6 +11,13 @@ import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.runtime.remember
+import com.example.pagoflex.data.remote.dto.ComunaDto
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -81,23 +88,23 @@ fun RegistroScreen(
     val claveError by viewModel.claveError.collectAsStateWithLifecycle()
     val confirmarClaveError by viewModel.confirmarClaveError.collectAsStateWithLifecycle()
 
-    var rut by mutableStateOf("")
-    var nombres by mutableStateOf("")
-    var apellidos by mutableStateOf("")
-    var correo by mutableStateOf("")
-    var telefono by mutableStateOf("")
-    var comuna by mutableStateOf("")
-    var clave by mutableStateOf("")
-    var confirmarClave by mutableStateOf("")
-    var showClave by mutableStateOf(false)
-    var showConfirmarClave by mutableStateOf(false)
+    var rut by remember { mutableStateOf("") }
+    var nombres by remember { mutableStateOf("") }
+    var apellidos by remember { mutableStateOf("") }
+    var correo by remember { mutableStateOf("") }
+    var telefono by remember { mutableStateOf("") }
+    var comuna by remember { mutableStateOf<ComunaDto?>(null) }
+    var comunaMenu by remember { mutableStateOf(false) }
+    var clave by remember { mutableStateOf("") }
+    var confirmarClave by remember { mutableStateOf("") }
+    var showClave by remember { mutableStateOf(false) }
+    var showConfirmarClave by remember { mutableStateOf(false) }
 
-    val comunas = listOf(
-        "Santiago", "Providencia", "Las Condes", "La Reina", "Ñuñoa",
-        "Macul", "Peñalolén", "La Florida", "Puente Alto", "San Bernardo",
-        "Maipú", "Cerro Navia", "Lo Prado", "Pudahuel", "Quilicura",
-        "Conchalí", "Huechuraba", "Renca", "Independencia", "Recoleta"
-    )
+    val comunas by viewModel.comunas.collectAsStateWithLifecycle()
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.cargarComunas()
+    }
 
     androidx.compose.runtime.LaunchedEffect(uiState) {
         when (uiState) {
@@ -135,7 +142,8 @@ fun RegistroScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     androidx.compose.ui.res.painterResource(id = R.drawable.ic_launcher_foreground)
@@ -250,19 +258,39 @@ fun RegistroScreen(
 
                     if (telefonoError != null) errorText(telefonoError as String) else Spacer(modifier = Modifier.height(12.dp))
 
-                    OutlinedTextField(
-                        value = comuna,
-                        onValueChange = { comuna = it },
-                        label = { Text("Comuna") },
-                        leadingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)) },
-                        trailingIcon = {
-                            if (comunaError != null) Icon(Icons.Filled.Error, contentDescription = "Error", tint = ErrorColor)
-                        },
-                        singleLine = true,
-                        isError = comunaError != null,
-                        colors = textFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    ExposedDropdownMenuBox(
+                        expanded = comunaMenu,
+                        onExpandedChange = { comunaMenu = !comunaMenu }
+                    ) {
+                        OutlinedTextField(
+                            value = comuna?.nombre ?: "",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Comuna") },
+                            leadingIcon = { Icon(Icons.Filled.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = comunaMenu) },
+                            singleLine = true,
+                            isError = comunaError != null,
+                            colors = textFieldColors(),
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = comunaMenu,
+                            onDismissRequest = { comunaMenu = false }
+                        ) {
+                            comunas.forEach { opcion ->
+                                DropdownMenuItem(
+                                    text = { Text(opcion.nombre) },
+                                    onClick = {
+                                        comuna = opcion
+                                        comunaMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
 
                     if (comunaError != null) errorText(comunaError as String) else Spacer(modifier = Modifier.height(12.dp))
 
@@ -312,6 +340,18 @@ fun RegistroScreen(
 
                     if (confirmarClaveError != null) errorText(confirmarClaveError as String) else Spacer(modifier = Modifier.height(8.dp))
 
+                    val errorRegistro = uiState as? RegistroUiState.Error
+                    if (errorRegistro != null) {
+                        Text(
+                            text = errorRegistro.message,
+                            fontSize = 14.sp,
+                            color = ErrorColor,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Button(
@@ -322,7 +362,7 @@ fun RegistroScreen(
                                 apellidos = apellidos,
                                 correo = correo,
                                 telefono = telefono,
-                                comuna = comuna,
+                                comunaId = comuna?.id,
                                 clave = clave,
                                 confirmarClave = confirmarClave
                             )

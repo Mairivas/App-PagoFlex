@@ -2,14 +2,15 @@ package com.example.pagoflex.data.repository
 
 import com.example.pagoflex.data.remote.ApiModule
 import com.example.pagoflex.data.remote.AuthApi
+import com.example.pagoflex.data.remote.dto.ComunaDto
 import com.example.pagoflex.data.remote.dto.LoginRequest
 import com.example.pagoflex.data.remote.dto.LoginResponse
 import com.example.pagoflex.data.remote.dto.RegistroRequest
 import com.example.pagoflex.data.remote.dto.RegistroResponse
+import com.google.gson.JsonParser
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import retrofit2.Response
 import java.io.IOException
 
 class AuthRepository(
@@ -35,16 +36,10 @@ class AuthRepository(
                 Result.failure(Exception(mensajeLogin(response.code())))
             }
         } catch (e: IOException) {
-            Result.failure(Exception("No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo."))
+            Result.failure(Exception(MENSAJE_SIN_CONEXION))
         } catch (e: Exception) {
             Result.failure(e)
         }
-    }
-
-    private fun mensajeLogin(codigo: Int): String = when (codigo) {
-        400 -> "Revisa que el correo y la clave estén bien escritos."
-        401 -> "Correo o clave incorrectos."
-        else -> "No pudimos iniciar tu sesión. Intenta de nuevo en un momento."
     }
 
     suspend fun registro(
@@ -53,26 +48,36 @@ class AuthRepository(
         apellidos: String,
         correo: String,
         telefono: String,
-        comuna: String,
+        comunaId: Long,
         clave: String,
-        confirmarClave: String
+        confirmacionClave: String
     ): Result<RegistroResponse> = withContext(dispatcher) {
         try {
-            val response = authApi.registro(RegistroRequest(
-                rut = rut,
-                nombres = nombres,
-                apellidos = apellidos,
-                correo = correo,
-                telefono = telefono,
-                comuna = comuna,
-                clave = clave,
-                confirmarClave = confirmarClave
-            ))
+            val response = authApi.registro(
+                RegistroRequest(rut, nombres, apellidos, correo, telefono, comunaId, clave, confirmacionClave)
+            )
             if (response.isSuccessful) {
                 response.body()?.let { Result.success(it) } ?: Result.failure(Exception("Respuesta vacía"))
             } else {
-                Result.failure(Exception("Error ${response.code()}: ${response.errorBody()?.string()}"))
+                Result.failure(Exception(mensajeServidor(response.errorBody()?.string())))
             }
+        } catch (e: IOException) {
+            Result.failure(Exception(MENSAJE_SIN_CONEXION))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun comunas(): Result<List<ComunaDto>> = withContext(dispatcher) {
+        try {
+            val response = authApi.comunas()
+            if (response.isSuccessful) {
+                Result.success(response.body().orEmpty().sortedBy { it.nombre })
+            } else {
+                Result.failure(Exception("No pudimos cargar las comunas. Intenta de nuevo."))
+            }
+        } catch (e: IOException) {
+            Result.failure(Exception(MENSAJE_SIN_CONEXION))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -84,5 +89,30 @@ class AuthRepository(
 
     suspend fun clearToken() {
         tokenDataStore.clearToken()
+    }
+
+    private fun mensajeLogin(codigo: Int): String = when (codigo) {
+        400 -> "Revisa que el correo y la clave estén bien escritos."
+        401 -> "Correo o clave incorrectos."
+        else -> "No pudimos iniciar tu sesión. Intenta de nuevo en un momento."
+    }
+
+    private fun mensajeServidor(cuerpo: String?): String {
+        val porDefecto = "No pudimos crear tu cuenta. Revisa los datos e intenta de nuevo."
+        if (cuerpo.isNullOrBlank()) return porDefecto
+        return try {
+            val json = JsonParser.parseString(cuerpo).asJsonObject
+            when {
+                json.has("mensaje") -> json.get("mensaje").asString
+                json.has("errores") -> json.getAsJsonObject("errores").entrySet().first().value.asString
+                else -> porDefecto
+            }
+        } catch (e: Exception) {
+            porDefecto
+        }
+    }
+
+    private companion object {
+        const val MENSAJE_SIN_CONEXION = "No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo."
     }
 }

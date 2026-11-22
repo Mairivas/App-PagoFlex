@@ -2,9 +2,11 @@ package com.example.pagoflex.ui.registro
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pagoflex.data.remote.dto.ComunaDto
 import com.example.pagoflex.data.repository.AuthRepository
 import com.example.pagoflex.data.remote.dto.RegistroResponse
 import com.example.pagoflex.util.RutValidator
+import com.example.pagoflex.util.TelefonoFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -36,6 +38,9 @@ class RegistroViewModel(
     private companion object {
         val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
     }
+
+    private val _comunas = MutableStateFlow<List<ComunaDto>>(emptyList())
+    val comunas = _comunas.asStateFlow()
 
     private val _uiState = MutableStateFlow<RegistroUiState>(RegistroUiState.Idle)
     val uiState = _uiState.asStateFlow()
@@ -120,7 +125,7 @@ class RegistroViewModel(
         return if (telefono.isBlank()) {
             _telefonoError.value = "Ingrese su teléfono"
             false
-        } else if (!telefono.all { it.isDigit() } || telefono.length < 9) {
+        } else if (!telefono.all { it.isDigit() } || telefono.length != 9 || !telefono.startsWith("9")) {
             _telefonoError.value = "Teléfono inválido (9 dígitos)"
             false
         } else {
@@ -129,8 +134,16 @@ class RegistroViewModel(
         }
     }
 
-    fun validateComuna(comuna: String): Boolean {
-        return if (comuna.isBlank()) {
+    fun cargarComunas() {
+        viewModelScope.launch {
+            authRepository.comunas()
+                .onSuccess { _comunas.value = it }
+                .onFailure { _uiState.value = RegistroUiState.Error(it.message ?: "No pudimos cargar las comunas.") }
+        }
+    }
+
+    fun validateComuna(comunaId: Long?): Boolean {
+        return if (comunaId == null) {
             _comunaError.value = "Seleccione su comuna"
             false
         } else {
@@ -183,7 +196,7 @@ class RegistroViewModel(
         apellidos: String,
         correo: String,
         telefono: String,
-        comuna: String,
+        comunaId: Long?,
         clave: String,
         confirmarClave: String
     ): Boolean {
@@ -192,7 +205,7 @@ class RegistroViewModel(
         val apellidosValid = validateApellidos(apellidos)
         val correoValid = validateCorreo(correo)
         val telefonoValid = validateTelefono(telefono)
-        val comunaValid = validateComuna(comuna)
+        val comunaValid = validateComuna(comunaId)
         val claveValid = validateClave(clave)
         val confirmarValid = validateConfirmarClave(clave, confirmarClave)
 
@@ -206,26 +219,27 @@ class RegistroViewModel(
         apellidos: String,
         correo: String,
         telefono: String,
-        comuna: String,
+        comunaId: Long?,
         clave: String,
         confirmarClave: String
     ) {
-        if (!validateAll(rut, nombres, apellidos, correo, telefono, comuna, clave, confirmarClave)) {
+        if (!validateAll(rut, nombres, apellidos, correo, telefono, comunaId, clave, confirmarClave)) {
             return
         }
+        val idComuna = comunaId ?: return
 
         _uiState.value = RegistroUiState.Loading(true)
 
         viewModelScope.launch {
             val result = authRepository.registro(
                 rut = RutValidator.normalize(rut),
-                nombres = nombres,
-                apellidos = apellidos,
-                correo = correo,
-                telefono = telefono,
-                comuna = comuna,
+                nombres = nombres.trim(),
+                apellidos = apellidos.trim(),
+                correo = correo.trim(),
+                telefono = TelefonoFormatter.paraServidor(telefono),
+                comunaId = idComuna,
                 clave = clave,
-                confirmarClave = confirmarClave
+                confirmacionClave = confirmarClave
             )
             _uiState.value = RegistroUiState.Loading(false)
 

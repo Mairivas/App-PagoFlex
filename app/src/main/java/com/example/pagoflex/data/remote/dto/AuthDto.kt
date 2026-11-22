@@ -19,16 +19,9 @@ data class LoginResponse(
 )
 
 @Serializable
-data class UsuarioDto(
+data class ComunaDto(
     val id: Long,
-    val rut: String,
-    val nombres: String,
-    val apellidos: String,
-    val correo: String,
-    val telefono: String,
-    val comuna: String,
-    val rol: String,
-    val empresaId: Long?
+    val nombre: String
 )
 
 @Serializable
@@ -38,19 +31,19 @@ data class RegistroRequest(
     val apellidos: String,
     val correo: String,
     val telefono: String,
-    val comuna: String,
+    val comunaId: Long,
     val clave: String,
-    val confirmarClave: String
+    val confirmacionClave: String
 )
 
 @Serializable
 data class RegistroResponse(
-    val mensaje: String,
-    val usuario: UsuarioDto
-)
-
-@Serializable
-data class ErrorResponse(
-    val mensaje: String,
-    val codigo: String?
+    val id: Long,
+    val rut: String,
+    val nombres: String,
+    val apellidos: String,
+    val correo: String,
+    val telefono: String?,
+    val comunaNombre: String?,
+    val rol: String
 )
