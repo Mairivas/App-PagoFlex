@@ -81,13 +81,8 @@ fun LoginScreen(
         val currentUiState = uiState
         when (currentUiState) {
             is LoginUiState.Success -> {
-                val rol = currentUiState.response.rol
-                when (rol) {
-                    "USUARIO_FINAL" -> navController.navigate("inicio_usuario_final") { popUpTo("login") { inclusive = true } }
-                    "AGENTE_PAGOFLEX" -> navController.navigate("inicio_agente") { popUpTo("login") { inclusive = true } }
-                    "EJECUTIVO_EMPRESA" -> navController.navigate("inicio_ejecutivo") { popUpTo("login") { inclusive = true } }
-                    else -> navController.navigate("inicio_usuario_final") { popUpTo("login") { inclusive = true } }
-                }
+                com.example.pagoflex.data.Session.iniciar(currentUiState.response)
+                navController.navigate("home") { popUpTo("login") { inclusive = true } }
             }
             is LoginUiState.Error -> {
             }
@@ -117,7 +112,7 @@ fun LoginScreen(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                androidx.compose.ui.res.painterResource(id = R.drawable.ic_launcher_foreground)
+                androidx.compose.ui.res.painterResource(id = R.drawable.ic_favicon)
                     .let { painter ->
                         androidx.compose.foundation.Image(
                             painter = painter,

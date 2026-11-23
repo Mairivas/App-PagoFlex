@@ -146,7 +146,7 @@ fun RegistroScreen(
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    androidx.compose.ui.res.painterResource(id = R.drawable.ic_launcher_foreground)
+                    androidx.compose.ui.res.painterResource(id = R.drawable.ic_favicon)
                         .let { painter ->
                             androidx.compose.foundation.Image(
                                 painter = painter,
