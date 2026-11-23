@@ -1,6 +1,16 @@
 package com.example.pagoflex.ui.main
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Error as IconoError
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -223,4 +233,42 @@ fun BotonVerMas(restantes: Int, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Text("Ver más ($restantes restantes)")
     }
+}
+
+@Composable
+fun CampoValidado(
+    valor: String,
+    alCambiar: (String) -> Unit,
+    etiqueta: String,
+    error: String?,
+    icono: ImageVector,
+    modifier: Modifier = Modifier,
+    esClave: Boolean = false,
+    habilitado: Boolean = true,
+    teclado: KeyboardType = KeyboardType.Text
+) {
+    val temblor = remember { Animatable(0f) }
+    LaunchedEffect(error) {
+        if (error != null) {
+            repeat(3) {
+                temblor.animateTo(8f, tween(40))
+                temblor.animateTo(-8f, tween(40))
+            }
+            temblor.animateTo(0f, tween(40))
+        }
+    }
+    OutlinedTextField(
+        value = valor,
+        onValueChange = alCambiar,
+        label = { Text(etiqueta) },
+        leadingIcon = { Icon(icono, contentDescription = null) },
+        trailingIcon = { if (error != null) Icon(Icons.Filled.IconoError, contentDescription = "Error", tint = Error) },
+        supportingText = { if (error != null) Text(error, color = Error) },
+        isError = error != null,
+        enabled = habilitado,
+        singleLine = true,
+        visualTransformation = if (esClave) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = if (esClave) KeyboardType.Password else teclado),
+        modifier = modifier.fillMaxWidth().offset(x = temblor.value.dp)
+    )
 }

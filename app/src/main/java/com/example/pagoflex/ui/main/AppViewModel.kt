@@ -87,6 +87,8 @@ class AppViewModel(val repo: PagoFlexRepository = PagoFlexRepository()) : ViewMo
 
     suspend fun pago(id: Long) = repo.pago(id)
 
+    suspend fun reporteDeCompromiso(compromisoId: Long) = repo.reporteDeCompromiso(compromisoId)
+
     suspend fun pagar(id: Long, medio: String?) = repo.pagar(id, medio)
 
     suspend fun reportar(id: Long, motivo: String, comentario: String?) = repo.crearReporte(id, motivo, comentario)

@@ -82,6 +82,9 @@ interface PagoFlexApi {
     @GET("api/reportes")
     suspend fun reportes(@Query("estado") estado: String?): Response<List<ReporteDto>>
 
+    @GET("api/reportes/compromiso/{compromisoId}")
+    suspend fun reporteDeCompromiso(@Path("compromisoId") compromisoId: Long): Response<ReporteDto>
+
     @PUT("api/reportes/{id}/tomar")
     suspend fun tomar(@Path("id") id: Long): Response<ReporteDto>
 

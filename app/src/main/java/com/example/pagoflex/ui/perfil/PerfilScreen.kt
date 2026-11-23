@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
@@ -54,11 +55,23 @@ import com.example.pagoflex.ui.main.Cargando
 import com.example.pagoflex.ui.main.Fila
 import com.example.pagoflex.ui.main.Tarjeta
 import com.example.pagoflex.ui.main.Titulo
+import com.example.pagoflex.ui.main.rememberLanzadorCamara
+import com.example.pagoflex.ui.main.CampoValidado
 import com.example.pagoflex.ui.theme.Ink500
 import com.example.pagoflex.ui.theme.Success
 import com.example.pagoflex.util.RutValidator
 import kotlinx.coroutines.launch
 import java.io.File
+
+data class ErroresClave(val actual: String?, val nueva: String?, val confirmacion: String?) {
+    fun hayError() = actual != null || nueva != null || confirmacion != null
+}
+
+fun erroresClave(actual: String, nueva: String, confirmacion: String) = ErroresClave(
+    actual = if (actual.isBlank()) "Escribe tu clave actual." else null,
+    nueva = if (nueva.length < 8) "Usa al menos 8 caracteres." else null,
+    confirmacion = if (nueva != confirmacion) "Las claves nuevas no coinciden." else null
+)
 
 fun validarClaveNueva(actual: String, nueva: String, confirmacion: String): String? {
     if (actual.isBlank()) return "Escribe tu clave actual."
@@ -76,6 +89,9 @@ fun PerfilScreen(vm: AppViewModel) {
     var apellidos by remember { mutableStateOf("") }
     var mensaje by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var errNombres by remember { mutableStateOf<String?>(null) }
+    var errApellidos by remember { mutableStateOf<String?>(null) }
+    var errClave by remember { mutableStateOf(ErroresClave(null, null, null)) }
     var actual by remember { mutableStateOf("") }
     var nueva by remember { mutableStateOf("") }
     var confirmacion by remember { mutableStateOf("") }
@@ -89,9 +105,7 @@ fun PerfilScreen(vm: AppViewModel) {
         foto = bmp.asImageBitmap()
     }
 
-    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp: Bitmap? ->
-        if (bmp != null) guardarFoto(bmp)
-    }
+    val tomarFoto = rememberLanzadorCamara { bmp -> guardarFoto(bmp) }
     val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             val opciones = BitmapFactory.Options().apply { inSampleSize = 4 }
@@ -123,7 +137,7 @@ fun PerfilScreen(vm: AppViewModel) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            OutlinedButton(onClick = { camara.launch(null) }) {
+            OutlinedButton(onClick = { tomarFoto() }) {
                 Icon(Icons.Filled.CameraAlt, contentDescription = null)
                 Text("  Cámara")
             }
@@ -148,16 +162,18 @@ fun PerfilScreen(vm: AppViewModel) {
             Fila("Teléfono", p.telefono ?: "-")
         }
         Text("Datos personales", fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(nombres, { nombres = it }, label = { Text("Nombres") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(apellidos, { apellidos = it }, label = { Text("Apellidos") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        CampoValidado(nombres, { nombres = it; errNombres = null }, "Nombres", errNombres, Icons.Filled.Person)
+        CampoValidado(apellidos, { apellidos = it; errApellidos = null }, "Apellidos", errApellidos, Icons.Filled.Person)
         error?.let { CajaError(it) }
         mensaje?.let { Text(it, color = Success, fontWeight = FontWeight.SemiBold) }
         BotonPrincipal("Guardar cambios") {
             mensaje = null
             error = null
             val comuna = p.comunaId
+            errNombres = if (nombres.isBlank()) "Escribe tus nombres." else null
+            errApellidos = if (apellidos.isBlank()) "Escribe tus apellidos." else null
             when {
-                nombres.isBlank() || apellidos.isBlank() -> error = "Escribe tus nombres y apellidos."
+                errNombres != null || errApellidos != null -> Unit
                 comuna == null -> error = "Tu cuenta no tiene comuna registrada, no se puede editar desde la app."
                 else -> scope.launch {
                     vm.actualizarPerfil(nombres.trim(), apellidos.trim(), p.telefono, comuna)
@@ -170,15 +186,16 @@ fun PerfilScreen(vm: AppViewModel) {
             }
         }
         Text("Cambiar clave", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        OutlinedTextField(actual, { actual = it }, label = { Text("Clave actual") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(nueva, { nueva = it }, label = { Text("Clave nueva (mínimo 8 caracteres)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(confirmacion, { confirmacion = it }, label = { Text("Repite la clave nueva") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        CampoValidado(actual, { actual = it; errClave = errClave.copy(actual = null) }, "Clave actual", errClave.actual, Icons.Filled.Lock, esClave = true)
+        CampoValidado(nueva, { nueva = it; errClave = errClave.copy(nueva = null) }, "Clave nueva (mínimo 8 caracteres)", errClave.nueva, Icons.Filled.Lock, esClave = true)
+        CampoValidado(confirmacion, { confirmacion = it; errClave = errClave.copy(confirmacion = null) }, "Repite la clave nueva", errClave.confirmacion, Icons.Filled.Lock, esClave = true)
         errorClave?.let { CajaError(it) }
         mensajeClave?.let { Text(it, color = Success, fontWeight = FontWeight.SemiBold) }
         BotonPrincipal("Cambiar clave") {
             mensajeClave = null
-            errorClave = validarClaveNueva(actual, nueva, confirmacion)
-            if (errorClave == null) {
+            errorClave = null
+            errClave = erroresClave(actual, nueva, confirmacion)
+            if (!errClave.hayError()) {
                 scope.launch {
                     vm.cambiarClave(actual, nueva, confirmacion)
                         .onSuccess {

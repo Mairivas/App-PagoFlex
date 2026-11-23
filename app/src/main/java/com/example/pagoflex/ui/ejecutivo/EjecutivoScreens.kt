@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.pagoflex.data.remote.dto.CompromisoDto
 import com.example.pagoflex.data.remote.dto.CrearCompromisoRequest
+import com.example.pagoflex.data.remote.dto.ReporteDto
 import com.example.pagoflex.ui.main.AppViewModel
 import com.example.pagoflex.ui.main.BotonPrincipal
 import com.example.pagoflex.ui.main.BotonVerMas
@@ -108,7 +109,14 @@ private val MOTIVOS_ANULACION = listOf("Repactación", "Error de registro", "Pag
 fun EmpresaDetalleScreen(vm: AppViewModel, nav: NavController, id: Long) {
     var resultado by remember { mutableStateOf<Result<CompromisoDto>?>(null) }
     var anulando by remember { mutableStateOf(false) }
-    LaunchedEffect(id) { resultado = vm.compromiso(id) }
+    var reporte by remember { mutableStateOf<ReporteDto?>(null) }
+    LaunchedEffect(id) {
+        resultado = vm.compromiso(id)
+        reporte = null
+        if (resultado?.getOrNull()?.estado == "EN_REVISION") {
+            reporte = vm.reporteDeCompromiso(id).getOrNull()
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val r = resultado
         if (r == null) {
@@ -135,6 +143,17 @@ fun EmpresaDetalleScreen(vm: AppViewModel, nav: NavController, id: Long) {
         }
         if (c.estado == "EN_REVISION") {
             Text("Este compromiso está en revisión por un reporte del usuario (solo lectura).", color = Ink600, fontSize = 14.sp)
+            reporte?.let { r ->
+                Titulo("Reporte del usuario")
+                Tarjeta {
+                    EstadoChip(r.estado)
+                    Fila("Número", r.numero)
+                    Fila("Fecha", Formato.fechaHora(r.fecha))
+                    Fila("Motivo", r.motivo)
+                    if (!r.comentario.isNullOrBlank()) Fila("Comentario", r.comentario)
+                    if (!r.respuesta.isNullOrBlank()) Fila("Respuesta", r.respuesta)
+                }
+            }
         }
         if (c.estado == "PENDIENTE" || c.estado == "VENCIDO" || c.estado == "EN_REVISION") {
             OutlinedButton(onClick = { anulando = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {

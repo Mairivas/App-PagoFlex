@@ -96,6 +96,9 @@ class PagoFlexRepository(
 
     suspend fun reportes(estado: String? = null): Result<List<ReporteDto>> = llamar { api.reportes(estado) }
 
+    suspend fun reporteDeCompromiso(compromisoId: Long): Result<ReporteDto> =
+        llamar { api.reporteDeCompromiso(compromisoId) }
+
     suspend fun tomar(id: Long): Result<ReporteDto> = llamar { api.tomar(id) }
 
     suspend fun resolver(id: Long, respuesta: String): Result<ReporteDto> =

@@ -1,8 +1,16 @@
 package com.example.pagoflex.ui.main
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,5 +54,28 @@ fun EvidenciaImagen(vm: AppViewModel, reporteId: Long) {
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(12.dp))
         )
+    }
+}
+
+@Composable
+fun rememberLanzadorCamara(onFoto: (Bitmap) -> Unit): () -> Unit {
+    val contexto = LocalContext.current
+    val alTomarFoto = rememberUpdatedState(onFoto)
+    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp: Bitmap? ->
+        if (bmp != null) alTomarFoto.value(bmp)
+    }
+    val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+        if (concedido) {
+            camara.launch(null)
+        } else {
+            Toast.makeText(contexto, "Necesitamos el permiso de cámara para tomar la foto. Puedes elegir una desde la galería.", Toast.LENGTH_LONG).show()
+        }
+    }
+    return {
+        if (ContextCompat.checkSelfPermission(contexto, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            camara.launch(null)
+        } else {
+            permiso.launch(Manifest.permission.CAMERA)
+        }
     }
 }

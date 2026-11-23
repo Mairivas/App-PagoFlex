@@ -70,6 +70,7 @@ import com.example.pagoflex.ui.main.BotonVerMas
 import com.example.pagoflex.ui.main.Buscador
 import com.example.pagoflex.ui.main.EvidenciaImagen
 import com.example.pagoflex.ui.main.comprimirABase64
+import com.example.pagoflex.ui.main.rememberLanzadorCamara
 import com.example.pagoflex.util.Busqueda
 import com.example.pagoflex.ui.main.CajaError
 import com.example.pagoflex.ui.main.Cargando
@@ -237,6 +238,10 @@ fun DetalleCompromisoScreen(vm: AppViewModel, nav: NavController, id: Long) {
                 EstadoChip(reporte.estado)
                 Text("Motivo: ${reporte.motivo}", fontSize = 14.sp)
                 reporte.respuesta?.let { Text("Respuesta: $it", fontSize = 14.sp) }
+                if (reporte.tieneEvidencia == true) {
+                    Spacer(Modifier.height(8.dp))
+                    EvidenciaImagen(vm, reporte.id)
+                }
             }
         }
         if (c.estado == "PAGADO") {
@@ -525,16 +530,15 @@ fun ReportarScreen(vm: AppViewModel, nav: NavController, id: Long) {
     var comentario by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var enviado by remember { mutableStateOf<String?>(null) }
+    var avisoFoto by remember { mutableStateOf<String?>(null) }
     var enviando by remember { mutableStateOf(false) }
     var foto by remember { mutableStateOf<ImageBitmap?>(null) }
     var fotoBase64 by remember { mutableStateOf<String?>(null) }
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
-    val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp: Bitmap? ->
-        if (bmp != null) {
-            foto = bmp.asImageBitmap()
-            fotoBase64 = comprimirABase64(bmp)
-        }
+    val tomarFoto = rememberLanzadorCamara { bmp ->
+        foto = bmp.asImageBitmap()
+        fotoBase64 = comprimirABase64(bmp)
     }
     val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -553,6 +557,7 @@ fun ReportarScreen(vm: AppViewModel, nav: NavController, id: Long) {
             Tarjeta {
                 Text("Recibimos tu reporte ${enviado}.", fontWeight = FontWeight.Bold)
                 Text("Un agente lo revisará y verás la respuesta en Mis reportes.", fontSize = 14.sp)
+                avisoFoto?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
             }
             BotonPrincipal("Volver") { nav.popBackStack("compromisos", false) }
             return@Column
@@ -572,7 +577,7 @@ fun ReportarScreen(vm: AppViewModel, nav: NavController, id: Long) {
         )
         Text("Evidencia (opcional): foto del comprobante o del problema", fontSize = 14.sp, color = Ink600)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { camara.launch(null) }) {
+            OutlinedButton(onClick = { tomarFoto() }) {
                 Icon(Icons.Filled.CameraAlt, contentDescription = null)
                 Text("  Cámara")
             }
@@ -593,7 +598,8 @@ fun ReportarScreen(vm: AppViewModel, nav: NavController, id: Long) {
             scope.launch {
                 vm.reportar(id, motivo, comentario.ifBlank { null })
                     .onSuccess { reporte ->
-                        fotoBase64?.let { vm.subirEvidencia(reporte.id, it) }
+                        val subida = fotoBase64?.let { vm.subirEvidencia(reporte.id, it) }
+                        avisoFoto = subida?.exceptionOrNull()?.let { "Tu reporte se envió, pero no pudimos subir la foto: ${it.message}" }
                         enviado = reporte.numero
                         vm.cargarCompromisos()
                     }
