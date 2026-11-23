@@ -79,4 +79,14 @@ Cada ejecutivo solo ve los compromisos de su empresa; los compromisos de Camila 
 
 Se entregan en el ZIP de entregables: `app-release.apk`, `app-release.aab` y `pagoflex-release.jks` (alias `pagoflex`).
 
-FIRMA_EVIDENCIA
+Certificado generado con `keytool` (almacén `pagoflex-release.jks`, alias `pagoflex`, RSA 2048, validez 10.000 días):
+
+```
+Propietario: CN=PagoFlex, OU=DSY1105, O=DUOC UC, L=Santiago, C=CL
+Huella SHA-256: 88:74:01:B2:4B:C2:2C:53:A2:FB:8C:36:2B:B9:55:69:F4:C9:E5:1A:A8:F3:85:49:B8:1D:EB:76:B3:B4:15:46
+```
+
+Generación: `./gradlew assembleRelease bundleRelease` con `signingConfigs.release` en `app/build.gradle.kts`. La firma del `.aab` (META-INF/PAGOFLEX.RSA) y la del `.apk` (esquema v2/v3) usan esta misma huella.
+
+Verificación del APK: `apksigner verify --verbose --print-certs app-release.apk`.
+
