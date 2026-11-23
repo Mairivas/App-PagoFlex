@@ -67,6 +67,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.material.icons.extended)
+    implementation(libs.androidx.work.runtime)
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)

@@ -1,6 +1,7 @@
 package com.example.pagoflex
 
 import android.app.Application
+import com.example.pagoflex.avisos.Notificador
 
 class PagoFlexApplication : Application() {
     companion object {
@@ -11,5 +12,6 @@ class PagoFlexApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        Notificador.crearCanal(this)
     }
 }
