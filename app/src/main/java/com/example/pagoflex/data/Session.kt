@@ -24,6 +24,10 @@ object Session {
         rut = null
     }
 
+    fun actualizarNombre(nuevo: String) {
+        nombre = nuevo
+    }
+
     fun cerrar() {
         token = null
         id = 0

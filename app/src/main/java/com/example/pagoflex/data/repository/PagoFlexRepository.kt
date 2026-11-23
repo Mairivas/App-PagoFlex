@@ -5,11 +5,17 @@ import com.example.pagoflex.data.Session
 import com.example.pagoflex.data.remote.ApiModule
 import com.example.pagoflex.data.remote.MindicadorApi
 import com.example.pagoflex.data.remote.PagoFlexApi
+import com.example.pagoflex.data.remote.dto.ActualizarPerfilRequest
 import com.example.pagoflex.data.remote.dto.AnularRequest
+import com.example.pagoflex.data.remote.dto.CambiarClaveRequest
+import com.example.pagoflex.data.remote.dto.ConfirmacionRecuperacionRequest
+import com.example.pagoflex.data.remote.dto.SolicitudRecuperacionRequest
+import com.example.pagoflex.data.remote.dto.MensajeDto
 import com.example.pagoflex.data.remote.dto.CobranzaDto
 import com.example.pagoflex.data.remote.dto.CompromisoDto
 import com.example.pagoflex.data.remote.dto.CrearCompromisoRequest
 import com.example.pagoflex.data.remote.dto.CumplimientoDto
+import com.example.pagoflex.data.remote.dto.EvidenciaDto
 import com.example.pagoflex.data.remote.dto.MindicadorDto
 import com.example.pagoflex.data.remote.dto.PagoDto
 import com.example.pagoflex.data.remote.dto.PagoRequest
@@ -47,7 +53,19 @@ class PagoFlexRepository(
         }
     }
 
+    suspend fun solicitarRecuperacion(correo: String): Result<MensajeDto> =
+        llamar { api.solicitarRecuperacion(SolicitudRecuperacionRequest(correo)) }
+
+    suspend fun confirmarRecuperacion(correo: String, codigo: String, nueva: String, confirmacion: String): Result<MensajeDto> =
+        llamar { api.confirmarRecuperacion(ConfirmacionRecuperacionRequest(correo, codigo, nueva, confirmacion)) }
+
     suspend fun perfil(): Result<PerfilDto> = llamar { api.perfil() }
+
+    suspend fun actualizarPerfil(request: ActualizarPerfilRequest): Result<PerfilDto> =
+        llamar { api.actualizarPerfil(request) }
+
+    suspend fun cambiarClave(actual: String, nueva: String, confirmacion: String): Result<MensajeDto> =
+        llamar { api.cambiarClave(CambiarClaveRequest(actual, nueva, confirmacion)) }
 
     suspend fun compromisos(estado: String? = null): Result<List<CompromisoDto>> = llamar { api.compromisos(estado) }
 
@@ -84,4 +102,9 @@ class PagoFlexRepository(
         llamar { api.resolver(id, ResolverRequest(respuesta)) }
 
     suspend fun indicadores(): Result<MindicadorDto> = llamar { mindicador.indicadores() }
+
+    suspend fun subirEvidencia(id: Long, imagenBase64: String): Result<ReporteDto> =
+        llamar { api.subirEvidencia(id, EvidenciaDto(imagenBase64)) }
+
+    suspend fun evidencia(id: Long): Result<EvidenciaDto> = llamar { api.evidencia(id) }
 }

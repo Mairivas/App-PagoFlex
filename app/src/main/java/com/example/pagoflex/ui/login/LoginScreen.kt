@@ -287,7 +287,19 @@ fun LoginScreen(
                     }
                 }
 
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(16.dp))
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "¿Olvidaste tu clave?",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { navController.navigate("recuperar") }
+                        .padding(vertical = 8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -94,11 +94,32 @@ data class ReporteDto(
     val agenteId: Long?,
     val respuesta: String?,
     val atrasado: Boolean?,
-    val fechaResolucion: String?
+    val fechaResolucion: String?,
+    val tieneEvidencia: Boolean? = null
 )
 
-data class PerfilDto(val id: Long?, val rut: String?, val nombres: String?, val apellidos: String?)
+data class PerfilDto(
+    val id: Long?,
+    val rut: String?,
+    val nombres: String?,
+    val apellidos: String?,
+    val correo: String? = null,
+    val telefono: String? = null,
+    val comunaId: Long? = null
+)
+
+data class ActualizarPerfilRequest(val nombres: String, val apellidos: String, val telefono: String?, val comunaId: Long)
+
+data class CambiarClaveRequest(val claveActual: String, val nuevaClave: String, val confirmacionClave: String)
+
+data class MensajeDto(val mensaje: String?)
 
 data class MindicadorDto(val uf: ValorDto?, val dolar: ValorDto?)
 
 data class ValorDto(val valor: Double?, val fecha: String?)
+
+data class SolicitudRecuperacionRequest(val correo: String)
+
+data class ConfirmacionRecuperacionRequest(val correo: String, val codigo: String, val nuevaClave: String, val confirmacionClave: String)
+
+data class EvidenciaDto(val imagenBase64: String)
