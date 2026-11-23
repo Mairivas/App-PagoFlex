@@ -6,6 +6,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.example.pagoflex.ui.theme.Primary
+import com.example.pagoflex.ui.theme.Secondary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +28,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -42,6 +51,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
+import com.example.pagoflex.util.MedioPago
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -53,6 +66,11 @@ import com.example.pagoflex.data.remote.dto.CompromisoDto
 import com.example.pagoflex.data.remote.dto.PagoDto
 import com.example.pagoflex.ui.main.AppViewModel
 import com.example.pagoflex.ui.main.BotonPrincipal
+import com.example.pagoflex.ui.main.BotonVerMas
+import com.example.pagoflex.ui.main.Buscador
+import com.example.pagoflex.ui.main.EvidenciaImagen
+import com.example.pagoflex.ui.main.comprimirABase64
+import com.example.pagoflex.util.Busqueda
 import com.example.pagoflex.ui.main.CajaError
 import com.example.pagoflex.ui.main.Cargando
 import com.example.pagoflex.ui.main.EstadoChip
@@ -86,16 +104,23 @@ fun ResumenScreen(vm: AppViewModel) {
         Titulo("Hola, ${Session.nombre.substringBefore(" ")}")
         val r = resumen.datos
         when {
-            r != null -> Tarjeta {
-                Text("Total por pagar este mes", color = Ink600, fontSize = 14.sp)
-                Text(Formato.clp(r.totalPorPagarMes), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
-                Fila("Próximo vencimiento", r.proximoVencimiento?.let { Formato.fecha(it) } ?: "Sin vencimientos")
-                Fila("Compromisos vencidos", r.vencidos.toString())
+            r != null -> Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Primary, Secondary)))
+                    .padding(20.dp)
+            ) {
+                Text("Total por pagar este mes", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                Text(Formato.clp(r.totalPorPagarMes), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(Modifier.height(12.dp))
+                Text("Próximo vencimiento: " + (r.proximoVencimiento?.let { Formato.fecha(it) } ?: "sin vencimientos"), color = Color.White, fontSize = 15.sp)
+                Text("Compromisos vencidos: ${r.vencidos}", color = Color.White, fontSize = 15.sp)
                 if (r.vencidos > 0) {
-                    Text("Cuando puedas, ponte al día. Cada pago suma.", color = Ink600, fontSize = 13.sp)
+                    Text("Cuando puedas, ponte al día. Cada pago suma.", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
                 }
-                Text("Información actualizada: ${Formato.fechaHora(r.actualizadoEn)}", color = Ink500, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Información actualizada: ${Formato.fechaHora(r.actualizadoEn)}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
             }
             resumen.cargando -> Cargando()
             resumen.error != null -> CajaError(resumen.error ?: "", { vm.cargarResumen() })
@@ -145,17 +170,24 @@ fun filtrarCompromisos(lista: List<CompromisoDto>, filtro: String): List<Comprom
 fun CompromisosScreen(vm: AppViewModel, nav: NavController) {
     val estado by vm.compromisos.collectAsStateWithLifecycle()
     var filtro by remember { mutableStateOf("VIGENTES") }
+    var busqueda by remember { mutableStateOf("") }
+    var visibles by remember { mutableStateOf(Busqueda.TAMANO_PAGINA) }
     LaunchedEffect(Unit) { vm.cargarCompromisos() }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Titulo("Mis compromisos")
-        Filtros(FILTROS_COMPROMISO, filtro) { filtro = it }
+        Buscador(busqueda, "Buscar por empresa, concepto o folio") { busqueda = it; visibles = Busqueda.TAMANO_PAGINA }
+        Filtros(FILTROS_COMPROMISO, filtro) { filtro = it; visibles = Busqueda.TAMANO_PAGINA }
         val lista = estado.datos
         when {
             lista != null -> {
-                val visibles = filtrarCompromisos(lista, filtro)
-                if (visibles.isEmpty()) Vacio("No hay compromisos en esta vista.")
+                val filtrados = filtrarCompromisos(lista, filtro)
+                    .filter { Busqueda.coincide(listOf(it.empresaNombre, it.concepto, it.folio), busqueda) }
+                if (filtrados.isEmpty()) Vacio("No hay compromisos en esta vista.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(visibles, key = { it.id }) { c -> TarjetaCompromiso(c) { nav.navigate("compromiso/${c.id}") } }
+                    items(filtrados.take(visibles), key = { it.id }) { c -> TarjetaCompromiso(c) { nav.navigate("compromiso/${c.id}") } }
+                    if (filtrados.size > visibles) {
+                        item { BotonVerMas(filtrados.size - visibles) { visibles += Busqueda.TAMANO_PAGINA } }
+                    }
                 }
             }
             estado.cargando -> Cargando()
@@ -233,7 +265,15 @@ fun DetalleCompromisoScreen(vm: AppViewModel, nav: NavController, id: Long) {
 @Composable
 fun PagarScreen(vm: AppViewModel, nav: NavController, id: Long) {
     var resultado by remember { mutableStateOf<Result<CompromisoDto>?>(null) }
-    var medio by remember { mutableStateOf(MEDIOS.first()) }
+    var medio by remember { mutableStateOf(MedioPago.DIRECTO) }
+    var titular by remember { mutableStateOf("") }
+    var numero by remember { mutableStateOf("") }
+    var vencimiento by remember { mutableStateOf("") }
+    var cvv by remember { mutableStateOf("") }
+    var banco by remember { mutableStateOf<String?>(null) }
+    var tipoCuenta by remember { mutableStateOf<String?>(null) }
+    var numeroCuenta by remember { mutableStateOf("") }
+    var rutTitular by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var enviando by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -256,19 +296,60 @@ fun PagarScreen(vm: AppViewModel, nav: NavController, id: Long) {
             Fila("Recargo", Formato.clp(c.recargo))
             Fila("Total a pagar", Formato.clp(c.total), destacado = true)
         }
-        Text("Medio de pago (simulado, opcional)", fontWeight = FontWeight.SemiBold)
-        MEDIOS.forEach { opcion ->
+        Text("Medio de pago", fontWeight = FontWeight.SemiBold)
+        MedioPago.MEDIOS.forEach { opcion ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = medio == opcion, onClick = { medio = opcion })
+                RadioButton(selected = medio == opcion, onClick = { medio = opcion; error = null })
                 Text(opcion)
             }
         }
+        if (medio == MedioPago.TARJETA) {
+            OutlinedTextField(titular, { titular = it }, label = { Text("Nombre del titular") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                numero, { numero = it.filter(Char::isDigit).take(16) }, label = { Text("Número de tarjeta") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    vencimiento, { vencimiento = it.filter(Char::isDigit).take(4) }, label = { Text("Vence (MMAA)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    cvv, { cvv = it.filter(Char::isDigit).take(3) }, label = { Text("CVV") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (medio == MedioPago.TRANSFERENCIA) {
+            Text("Banco", fontSize = 14.sp, color = Ink600)
+            Filtros(MedioPago.BANCOS.map { it to it }, banco ?: "") { banco = it }
+            Text("Tipo de cuenta", fontSize = 14.sp, color = Ink600)
+            Filtros(MedioPago.TIPOS_CUENTA.map { it to it }, tipoCuenta ?: "") { tipoCuenta = it }
+            OutlinedTextField(
+                numeroCuenta, { numeroCuenta = it.filter(Char::isDigit).take(12) }, label = { Text("Número de cuenta") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(rutTitular, { rutTitular = it }, label = { Text("RUT del titular") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        if (medio != MedioPago.DIRECTO) {
+            Text("Por tu seguridad no guardamos los datos de tu tarjeta ni de tu cuenta.", fontSize = 13.sp, color = Ink500)
+        }
         error?.let { CajaError(it) }
         BotonPrincipal(if (enviando) "Procesando…" else "Confirmar pago", habilitado = !enviando) {
+            val problema = when (medio) {
+                MedioPago.TARJETA -> MedioPago.validarTarjeta(titular, numero, vencimiento, cvv)
+                MedioPago.TRANSFERENCIA -> MedioPago.validarTransferencia(banco, tipoCuenta, numeroCuenta, rutTitular)
+                else -> null
+            }
+            if (problema != null) {
+                error = problema
+                return@BotonPrincipal
+            }
             enviando = true
             error = null
             scope.launch {
-                vm.pagar(c.id, if (medio == MEDIOS.first()) null else medio)
+                vm.pagar(c.id, MedioPago.nombreParaGuardar(medio, banco))
                     .onSuccess { pago ->
                         vm.cargarCompromisos()
                         nav.navigate("comprobante/${pago.id}") { popUpTo("compromisos") }
@@ -282,8 +363,6 @@ fun PagarScreen(vm: AppViewModel, nav: NavController, id: Long) {
         }
     }
 }
-
-private val MEDIOS = listOf("Pago simulado", "Tarjeta de débito (simulada)", "Transferencia (simulada)")
 
 @Composable
 fun ComprobanteScreen(vm: AppViewModel, id: Long) {
@@ -300,6 +379,7 @@ fun ComprobanteScreen(vm: AppViewModel, id: Long) {
             CajaError(r.exceptionOrNull()?.message ?: "No pudimos cargar el comprobante.")
             return@Column
         }
+        ConfirmacionAnimada()
         Titulo("Comprobante ${p.comprobante}")
         Tarjeta {
             Fila("Fecha y hora", Formato.fechaHora(p.fechaHora))
@@ -318,6 +398,29 @@ fun ComprobanteScreen(vm: AppViewModel, id: Long) {
     }
 }
 
+@Composable
+private fun ConfirmacionAnimada() {
+    val escala = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        escala.animateTo(
+            1f,
+            androidx.compose.animation.core.spring(
+                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+            )
+        )
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            Icons.Filled.CheckCircle,
+            contentDescription = "Pago confirmado",
+            tint = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.size(72.dp).graphicsLayer(scaleX = escala.value, scaleY = escala.value)
+        )
+        Text("Pago confirmado", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+    }
+}
+
 private val PERIODOS = listOf("TODO" to "Todo", "30" to "Últimos 30 días", "90" to "Últimos 90 días")
 
 @Composable
@@ -325,21 +428,25 @@ fun HistorialScreen(vm: AppViewModel, nav: NavController) {
     val estado by vm.pagos.collectAsStateWithLifecycle()
     var periodo by remember { mutableStateOf("TODO") }
     var empresa by remember { mutableStateOf("TODAS") }
+    var busqueda by remember { mutableStateOf("") }
+    var cantidad by remember { mutableStateOf(Busqueda.TAMANO_PAGINA) }
     LaunchedEffect(Unit) { vm.cargarPagos() }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Titulo("Historial de pagos")
+        Buscador(busqueda, "Buscar por empresa, concepto o comprobante") { busqueda = it; cantidad = Busqueda.TAMANO_PAGINA }
         val lista = estado.datos
         if (lista != null) {
             val empresas = listOf("TODAS" to "Todas las empresas") + lista.mapNotNull { it.empresaNombre }.distinct().sorted().map { it to it }
-            Filtros(empresas, empresa) { empresa = it }
-            Filtros(PERIODOS, periodo) { periodo = it }
+            Filtros(empresas, empresa) { empresa = it; cantidad = Busqueda.TAMANO_PAGINA }
+            Filtros(PERIODOS, periodo) { periodo = it; cantidad = Busqueda.TAMANO_PAGINA }
             val corte = if (periodo == "TODO") null else LocalDate.now().minusDays(periodo.toLong())
             val visibles = lista
                 .filter { empresa == "TODAS" || it.empresaNombre == empresa }
                 .filter { corte == null || !LocalDate.parse(it.fechaHora.take(10)).isBefore(corte) }
+                .filter { Busqueda.coincide(listOf(it.empresaNombre, it.concepto, it.comprobante, it.folio), busqueda) }
             if (visibles.isEmpty()) Vacio("No hay pagos con estos filtros.")
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(visibles, key = { it.id }) { p ->
+                items(visibles.take(cantidad), key = { it.id }) { p ->
                     Tarjeta(onClick = { nav.navigate("comprobante/${p.id}") }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(p.empresaNombre ?: "-", fontWeight = FontWeight.Bold)
@@ -348,6 +455,9 @@ fun HistorialScreen(vm: AppViewModel, nav: NavController) {
                         Text(p.concepto ?: "-", color = Ink600, fontSize = 14.sp)
                         Text("${Formato.fechaHora(p.fechaHora)} · ${p.canal} · ${p.comprobante}", color = Ink500, fontSize = 12.sp)
                     }
+                }
+                if (visibles.size > cantidad) {
+                    item { BotonVerMas(visibles.size - cantidad) { cantidad += Busqueda.TAMANO_PAGINA } }
                 }
             }
         } else if (estado.cargando) {
@@ -358,18 +468,30 @@ fun HistorialScreen(vm: AppViewModel, nav: NavController) {
     }
 }
 
+private val FILTROS_MIS_REPORTES = listOf(
+    "TODOS" to "Todos", "ABIERTO" to "Abiertos", "EN_GESTION" to "En gestión", "RESUELTO" to "Resueltos"
+)
+
 @Composable
 fun MisReportesScreen(vm: AppViewModel) {
     val estado by vm.reportes.collectAsStateWithLifecycle()
+    var filtro by remember { mutableStateOf("TODOS") }
+    var busqueda by remember { mutableStateOf("") }
+    var cantidad by remember { mutableStateOf(Busqueda.TAMANO_PAGINA) }
     LaunchedEffect(Unit) { vm.cargarReportes() }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Titulo("Mis reportes")
+        Buscador(busqueda, "Buscar por número, motivo o folio") { busqueda = it; cantidad = Busqueda.TAMANO_PAGINA }
+        Filtros(FILTROS_MIS_REPORTES, filtro) { filtro = it; cantidad = Busqueda.TAMANO_PAGINA }
         val lista = estado.datos
         when {
             lista != null -> {
-                if (lista.isEmpty()) Vacio("Aún no has reportado ningún problema.")
+                val filtrados = lista
+                    .filter { filtro == "TODOS" || it.estado == filtro }
+                    .filter { Busqueda.coincide(listOf(it.numero, it.motivo, it.folio, it.comentario), busqueda) }
+                if (filtrados.isEmpty()) Vacio(if (lista.isEmpty()) "Aún no has reportado ningún problema." else "No hay reportes en esta vista.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(lista, key = { it.id }) { r ->
+                    items(filtrados.take(cantidad), key = { it.id }) { r ->
                         Tarjeta {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(r.numero, fontWeight = FontWeight.Bold)
@@ -378,7 +500,14 @@ fun MisReportesScreen(vm: AppViewModel) {
                             Text("Compromiso ${r.folio ?: ""} · ${Formato.fecha(r.fecha)}", color = Ink500, fontSize = 12.sp)
                             Text(r.motivo, fontSize = 14.sp)
                             r.respuesta?.let { Text("Respuesta: $it", fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary) }
+                            if (r.tieneEvidencia == true) {
+                                Spacer(Modifier.height(8.dp))
+                                EvidenciaImagen(vm, r.id)
+                            }
                         }
+                    }
+                    if (filtrados.size > cantidad) {
+                        item { BotonVerMas(filtrados.size - cantidad) { cantidad += Busqueda.TAMANO_PAGINA } }
                     }
                 }
             }
@@ -398,16 +527,23 @@ fun ReportarScreen(vm: AppViewModel, nav: NavController, id: Long) {
     var enviado by remember { mutableStateOf<String?>(null) }
     var enviando by remember { mutableStateOf(false) }
     var foto by remember { mutableStateOf<ImageBitmap?>(null) }
+    var fotoBase64 by remember { mutableStateOf<String?>(null) }
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
     val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp: Bitmap? ->
-        if (bmp != null) foto = bmp.asImageBitmap()
+        if (bmp != null) {
+            foto = bmp.asImageBitmap()
+            fotoBase64 = comprimirABase64(bmp)
+        }
     }
     val galeria = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            val opciones = BitmapFactory.Options().apply { inSampleSize = 4 }
+            val opciones = BitmapFactory.Options().apply { inSampleSize = 2 }
             contexto.contentResolver.openInputStream(uri)?.use { flujo ->
-                BitmapFactory.decodeStream(flujo, null, opciones)?.let { foto = it.asImageBitmap() }
+                BitmapFactory.decodeStream(flujo, null, opciones)?.let {
+                    foto = it.asImageBitmap()
+                    fotoBase64 = comprimirABase64(it)
+                }
             }
         }
     }
@@ -434,7 +570,7 @@ fun ReportarScreen(vm: AppViewModel, nav: NavController, id: Long) {
             modifier = Modifier.fillMaxWidth(),
             minLines = 3
         )
-        Text("Evidencia (opcional, solo para tu referencia)", fontSize = 14.sp, color = Ink600)
+        Text("Evidencia (opcional): foto del comprobante o del problema", fontSize = 14.sp, color = Ink600)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { camara.launch(null) }) {
                 Icon(Icons.Filled.CameraAlt, contentDescription = null)
@@ -456,7 +592,11 @@ fun ReportarScreen(vm: AppViewModel, nav: NavController, id: Long) {
             error = null
             scope.launch {
                 vm.reportar(id, motivo, comentario.ifBlank { null })
-                    .onSuccess { enviado = it.numero; vm.cargarCompromisos() }
+                    .onSuccess { reporte ->
+                        fotoBase64?.let { vm.subirEvidencia(reporte.id, it) }
+                        enviado = reporte.numero
+                        vm.cargarCompromisos()
+                    }
                     .onFailure { error = it.message }
                 enviando = false
             }
