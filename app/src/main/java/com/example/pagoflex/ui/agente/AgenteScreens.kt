@@ -28,7 +28,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pagoflex.data.Session
 import com.example.pagoflex.data.remote.dto.ReporteDto
 import com.example.pagoflex.ui.main.AppViewModel
+import com.example.pagoflex.ui.main.Buscador
 import com.example.pagoflex.ui.main.CajaError
+import com.example.pagoflex.ui.main.EvidenciaImagen
+import com.example.pagoflex.util.Busqueda
 import com.example.pagoflex.ui.main.Cargando
 import com.example.pagoflex.ui.main.EstadoChip
 import com.example.pagoflex.ui.main.Filtros
@@ -52,15 +55,19 @@ fun BandejaScreen(vm: AppViewModel) {
     val estado by vm.reportes.collectAsStateWithLifecycle()
     var filtro by remember { mutableStateOf("TODOS") }
     var visibles by remember { mutableStateOf(TAMANO_PAGINA) }
+    var busqueda by remember { mutableStateOf("") }
     var seleccionado by remember { mutableStateOf<ReporteDto?>(null) }
     LaunchedEffect(Unit) { vm.cargarReportes() }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Titulo("Bandeja de reportes")
+        Buscador(busqueda, "Buscar por número, motivo o folio") { busqueda = it; visibles = TAMANO_PAGINA }
         Filtros(FILTROS_REPORTE, filtro) { filtro = it; visibles = TAMANO_PAGINA }
         val lista = estado.datos
         when {
             lista != null -> {
-                val filtrados = lista.filter { filtro == "TODOS" || it.estado == filtro }
+                val filtrados = lista
+                    .filter { filtro == "TODOS" || it.estado == filtro }
+                    .filter { Busqueda.coincide(listOf(it.numero, it.motivo, it.folio, it.comentario), busqueda) }
                 if (filtrados.isEmpty()) Vacio("No hay reportes en esta vista.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(filtrados.take(visibles), key = { it.id }) { r ->
@@ -108,6 +115,7 @@ private fun DetalleReporteDialogo(vm: AppViewModel, r: ReporteDto, onCerrar: () 
                 Text("Motivo: ${r.motivo}", fontSize = 14.sp)
                 r.comentario?.let { Text("Comentario: $it", fontSize = 14.sp, color = Ink600) }
                 r.respuesta?.let { Text("Respuesta: $it", fontSize = 14.sp) }
+                if (r.tieneEvidencia == true) EvidenciaImagen(vm, r.id)
                 if (esMio) {
                     OutlinedTextField(
                         value = respuesta,

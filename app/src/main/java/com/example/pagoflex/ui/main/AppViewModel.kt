@@ -70,6 +70,19 @@ class AppViewModel(val repo: PagoFlexRepository = PagoFlexRepository()) : ViewMo
         }
     }
 
+    suspend fun solicitarRecuperacion(correo: String) = repo.solicitarRecuperacion(correo)
+
+    suspend fun confirmarRecuperacion(correo: String, codigo: String, nueva: String, confirmacion: String) =
+        repo.confirmarRecuperacion(correo, codigo, nueva, confirmacion)
+
+    suspend fun perfil() = repo.perfil()
+
+    suspend fun actualizarPerfil(nombres: String, apellidos: String, telefono: String?, comunaId: Long) =
+        repo.actualizarPerfil(com.example.pagoflex.data.remote.dto.ActualizarPerfilRequest(nombres, apellidos, telefono, comunaId))
+
+    suspend fun cambiarClave(actual: String, nueva: String, confirmacion: String) =
+        repo.cambiarClave(actual, nueva, confirmacion)
+
     suspend fun compromiso(id: Long) = repo.compromiso(id)
 
     suspend fun pago(id: Long) = repo.pago(id)
@@ -77,6 +90,10 @@ class AppViewModel(val repo: PagoFlexRepository = PagoFlexRepository()) : ViewMo
     suspend fun pagar(id: Long, medio: String?) = repo.pagar(id, medio)
 
     suspend fun reportar(id: Long, motivo: String, comentario: String?) = repo.crearReporte(id, motivo, comentario)
+
+    suspend fun subirEvidencia(id: Long, imagenBase64: String) = repo.subirEvidencia(id, imagenBase64)
+
+    suspend fun evidencia(id: Long) = repo.evidencia(id)
 
     suspend fun tomar(id: Long) = repo.tomar(id)
 

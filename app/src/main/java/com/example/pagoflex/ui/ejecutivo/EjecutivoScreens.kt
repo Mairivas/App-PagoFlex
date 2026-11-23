@@ -40,6 +40,9 @@ import com.example.pagoflex.data.remote.dto.CompromisoDto
 import com.example.pagoflex.data.remote.dto.CrearCompromisoRequest
 import com.example.pagoflex.ui.main.AppViewModel
 import com.example.pagoflex.ui.main.BotonPrincipal
+import com.example.pagoflex.ui.main.BotonVerMas
+import com.example.pagoflex.ui.main.Buscador
+import com.example.pagoflex.util.Busqueda
 import com.example.pagoflex.ui.main.CajaError
 import com.example.pagoflex.ui.main.Cargando
 import com.example.pagoflex.ui.main.EstadoChip
@@ -68,22 +71,29 @@ fun EmpresaCompromisosScreen(vm: AppViewModel, nav: NavController) {
     val estado by vm.compromisos.collectAsStateWithLifecycle()
     var filtro by remember { mutableStateOf("TODOS") }
     var mes by remember { mutableStateOf("TODOS") }
+    var busqueda by remember { mutableStateOf("") }
+    var cantidad by remember { mutableStateOf(Busqueda.TAMANO_PAGINA) }
     LaunchedEffect(Unit) { vm.cargarCompromisos() }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Titulo("Compromisos de mi empresa")
-        Filtros(FILTROS_EMPRESA, filtro) { filtro = it }
+        Buscador(busqueda, "Buscar por concepto, folio o estado") { busqueda = it; cantidad = Busqueda.TAMANO_PAGINA }
+        Filtros(FILTROS_EMPRESA, filtro) { filtro = it; cantidad = Busqueda.TAMANO_PAGINA }
         val lista = estado.datos
         when {
             lista != null -> {
                 val meses = listOf("TODOS" to "Todos los meses") +
                     lista.map { it.vencimiento.take(7) }.distinct().sortedDescending().map { it to Formato.fecha(it + "-01").drop(3) }
-                Filtros(meses, mes) { mes = it }
+                Filtros(meses, mes) { mes = it; cantidad = Busqueda.TAMANO_PAGINA }
                 val visibles = lista
                     .filter { filtro == "TODOS" || it.estado == filtro }
                     .filter { mes == "TODOS" || it.vencimiento.startsWith(mes) }
+                    .filter { Busqueda.coincide(listOf(it.concepto, it.folio, Formato.estado(it.estado)), busqueda) }
                 if (visibles.isEmpty()) Vacio("No hay compromisos en esta vista.")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(visibles, key = { it.id }) { c -> TarjetaCompromiso(c) { nav.navigate("emp_detalle/${c.id}") } }
+                    items(visibles.take(cantidad), key = { it.id }) { c -> TarjetaCompromiso(c) { nav.navigate("emp_detalle/${c.id}") } }
+                    if (visibles.size > cantidad) {
+                        item { BotonVerMas(visibles.size - cantidad) { cantidad += Busqueda.TAMANO_PAGINA } }
+                    }
                 }
             }
             estado.cargando -> Cargando()

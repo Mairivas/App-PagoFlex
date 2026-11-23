@@ -11,7 +11,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
@@ -19,13 +28,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,15 +64,30 @@ fun Cargando() {
 
 @Composable
 fun CajaError(mensaje: String, onReintentar: (() -> Unit)? = null) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = ErrorBg),
-        shape = RoundedCornerShape(16.dp)
+    val temblor = remember { androidx.compose.animation.core.Animatable(0f) }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(mensaje) {
+        visible = true
+        repeat(3) {
+            temblor.animateTo(8f, androidx.compose.animation.core.tween(40))
+            temblor.animateTo(-8f, androidx.compose.animation.core.tween(40))
+        }
+        temblor.animateTo(0f, androidx.compose.animation.core.tween(40))
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically()
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(mensaje, color = Error, fontSize = 15.sp)
-            if (onReintentar != null) {
-                OutlinedButton(onClick = onReintentar) { Text("Reintentar") }
+        Card(
+            modifier = Modifier.fillMaxWidth().offset(x = temblor.value.dp),
+            colors = CardDefaults.cardColors(containerColor = ErrorBg),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(mensaje, color = Error, fontSize = 15.sp)
+                if (onReintentar != null) {
+                    OutlinedButton(onClick = onReintentar) { Text("Reintentar") }
+                }
             }
         }
     }
@@ -136,15 +160,31 @@ fun TarjetaCompromiso(c: CompromisoDto, onClick: () -> Unit) {
             Text("Vence ${Formato.fecha(c.vencimiento)}", color = Ink500, fontSize = 13.sp)
         }
         Text(Formato.clp(c.total), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+        if (c.estado == "PAGADO" && c.fechaPago != null) {
+            Text("Pagado el ${Formato.fechaHora(c.fechaPago)}", color = Success, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun Filtros(opciones: List<Pair<String, String>>, seleccionado: String, onSeleccion: (String) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         opciones.forEach { (valor, etiqueta) ->
-            FilterChip(selected = seleccionado == valor, onClick = { onSeleccion(valor) }, label = { Text(etiqueta) })
+            val activo = seleccionado == valor
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                    .clickable { onSeleccion(valor) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    etiqueta,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (activo) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }
@@ -157,4 +197,30 @@ fun BotonPrincipal(texto: String, habilitado: Boolean = true, onClick: () -> Uni
         modifier = Modifier.fillMaxWidth().height(52.dp),
         shape = RoundedCornerShape(12.dp)
     ) { Text(texto, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+@Composable
+fun Buscador(valor: String, etiqueta: String, onCambio: (String) -> Unit) {
+    androidx.compose.material3.OutlinedTextField(
+        value = valor,
+        onValueChange = onCambio,
+        label = { Text(etiqueta) },
+        singleLine = true,
+        leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = {
+            if (valor.isNotEmpty()) {
+                androidx.compose.material3.IconButton(onClick = { onCambio("") }) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Clear, contentDescription = "Borrar búsqueda")
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+fun BotonVerMas(restantes: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text("Ver más ($restantes restantes)")
+    }
 }

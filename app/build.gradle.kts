@@ -22,8 +22,17 @@ android {
         buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8080/\"")
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("../pagoflex-release.jks")
+            storePassword = "PagoFlex2026"
+            keyAlias = "pagoflex"
+            keyPassword = "PagoFlex2026"
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
