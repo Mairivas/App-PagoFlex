@@ -47,6 +47,7 @@ import com.example.pagoflex.util.Busqueda
 import com.example.pagoflex.ui.main.CajaError
 import com.example.pagoflex.ui.main.Cargando
 import com.example.pagoflex.ui.main.EstadoChip
+import com.example.pagoflex.ui.main.EvidenciaImagen
 import com.example.pagoflex.ui.main.Fila
 import com.example.pagoflex.ui.main.Filtros
 import com.example.pagoflex.ui.main.Tarjeta
@@ -152,6 +153,7 @@ fun EmpresaDetalleScreen(vm: AppViewModel, nav: NavController, id: Long) {
                     Fila("Motivo", r.motivo)
                     if (!r.comentario.isNullOrBlank()) Fila("Comentario", r.comentario)
                     if (!r.respuesta.isNullOrBlank()) Fila("Respuesta", r.respuesta)
+                    if (r.tieneEvidencia == true) EvidenciaImagen(vm, r.id)
                 }
             }
         }
