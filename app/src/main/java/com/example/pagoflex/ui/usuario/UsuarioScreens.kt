@@ -202,10 +202,12 @@ fun DetalleCompromisoScreen(vm: AppViewModel, nav: NavController, id: Long) {
     var resultado by remember { mutableStateOf<Result<CompromisoDto>?>(null) }
     val reportes by vm.reportes.collectAsStateWithLifecycle()
     val pagos by vm.pagos.collectAsStateWithLifecycle()
+    val indicadores by vm.indicadores.collectAsStateWithLifecycle()
     LaunchedEffect(id) {
         resultado = vm.compromiso(id)
         vm.cargarReportes()
         vm.cargarPagos()
+        if (indicadores.datos == null) vm.cargarIndicadores()
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val r = resultado
@@ -229,6 +231,7 @@ fun DetalleCompromisoScreen(vm: AppViewModel, nav: NavController, id: Long) {
             Fila("Recargo", Formato.clp(c.recargo))
             if ((c.diasAtraso ?: 0) > 0) Fila("Días de atraso", c.diasAtraso.toString())
             Fila("Total a pagar", Formato.clp(c.total), destacado = true)
+            Formato.uf(c.total, indicadores.datos?.uf?.valor)?.let { Fila("Equivale a (UF de hoy)", it) }
             if (c.estado == "ANULADO" && c.motivoAnulacion != null) Fila("Motivo de anulación", c.motivoAnulacion)
         }
         val reporte = reportes.datos?.filter { it.compromisoId == c.id }?.maxByOrNull { it.fecha }
@@ -282,7 +285,11 @@ fun PagarScreen(vm: AppViewModel, nav: NavController, id: Long) {
     var error by remember { mutableStateOf<String?>(null) }
     var enviando by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(id) { resultado = vm.compromiso(id) }
+    val indicadores by vm.indicadores.collectAsStateWithLifecycle()
+    LaunchedEffect(id) {
+        resultado = vm.compromiso(id)
+        if (indicadores.datos == null) vm.cargarIndicadores()
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val c = resultado?.getOrNull()
         if (resultado == null) {
@@ -300,6 +307,7 @@ fun PagarScreen(vm: AppViewModel, nav: NavController, id: Long) {
             Fila("Monto", Formato.clp(c.monto))
             Fila("Recargo", Formato.clp(c.recargo))
             Fila("Total a pagar", Formato.clp(c.total), destacado = true)
+            Formato.uf(c.total, indicadores.datos?.uf?.valor)?.let { Fila("Equivale a (UF de hoy)", it) }
         }
         Text("Medio de pago", fontWeight = FontWeight.SemiBold)
         MedioPago.MEDIOS.forEach { opcion ->

@@ -3,6 +3,11 @@ package com.example.pagoflex.util
 import com.google.gson.JsonParser
 
 object Formato {
+
+    fun uf(monto: Int, valorUf: Double?): String? {
+        if (valorUf == null || valorUf <= 0) return null
+        return String.format(java.util.Locale("es", "CL"), "%,.2f UF", monto / valorUf)
+    }
     fun clp(monto: Int): String {
         val signo = if (monto < 0) "-" else ""
         val digitos = Math.abs(monto).toString().reversed().chunked(3).joinToString(".").reversed()

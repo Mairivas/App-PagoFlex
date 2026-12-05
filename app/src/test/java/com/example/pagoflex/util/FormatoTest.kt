@@ -13,6 +13,18 @@ class FormatoTest {
     }
 
     @Test
+    fun ufConvierteElMontoConElValorDelDia() {
+        assertEquals("13,33 UF", Formato.uf(520000, 39000.0))
+        assertEquals("1.000,00 UF", Formato.uf(39000000, 39000.0))
+    }
+
+    @Test
+    fun ufSinValorDelDiaNoSeMuestra() {
+        assertEquals(null, Formato.uf(520000, null))
+        assertEquals(null, Formato.uf(520000, 0.0))
+    }
+
+    @Test
     fun clpConCeroYMontosPequenos() {
         assertEquals("$ 0", Formato.clp(0))
         assertEquals("$ 999", Formato.clp(999))
