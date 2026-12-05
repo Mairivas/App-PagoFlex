@@ -1,5 +1,7 @@
 package com.example.pagoflex.ui.registro
 
+import com.example.pagoflex.data.remote.dto.CrearCuentaRequest
+import com.example.pagoflex.data.remote.dto.EmpresaDto
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pagoflex.data.remote.dto.ComunaDto
@@ -68,6 +70,77 @@ class RegistroViewModel(
 
     private val _confirmarClaveError = MutableStateFlow<String?>(null)
     val confirmarClaveError = _confirmarClaveError.asStateFlow()
+
+    private val _empresas = MutableStateFlow<List<EmpresaDto>>(emptyList())
+    val empresas = _empresas.asStateFlow()
+
+    private val _empresaError = MutableStateFlow<String?>(null)
+    val empresaError = _empresaError.asStateFlow()
+
+    fun cargarEmpresas() {
+        viewModelScope.launch {
+            authRepository.empresas()
+                .onSuccess { _empresas.value = it }
+                .onFailure { _uiState.value = RegistroUiState.Error(it.message ?: "No pudimos cargar las empresas.") }
+        }
+    }
+
+    fun validateEmpresa(rol: String, empresaId: Long?): Boolean {
+        return if (rol == "EJECUTIVO" && empresaId == null) {
+            _empresaError.value = "Seleccione la empresa del ejecutivo"
+            false
+        } else {
+            _empresaError.value = null
+            true
+        }
+    }
+
+    fun crearCuenta(
+        rut: String,
+        nombres: String,
+        apellidos: String,
+        correo: String,
+        telefono: String,
+        comunaId: Long?,
+        clave: String,
+        confirmarClave: String,
+        rol: String,
+        empresaId: Long?
+    ) {
+        val datosValidos = validateAll(rut, nombres, apellidos, correo, telefono, comunaId, clave, confirmarClave)
+        val empresaValida = validateEmpresa(rol, empresaId)
+        if (!datosValidos || !empresaValida) {
+            return
+        }
+        val idComuna = comunaId ?: return
+
+        _uiState.value = RegistroUiState.Loading(true)
+
+        viewModelScope.launch {
+            val result = authRepository.crearCuenta(
+                CrearCuentaRequest(
+                    rut = RutValidator.normalize(rut),
+                    nombres = nombres.trim(),
+                    apellidos = apellidos.trim(),
+                    correo = correo.trim(),
+                    telefono = TelefonoFormatter.paraServidor(telefono),
+                    comunaId = idComuna,
+                    clave = clave,
+                    confirmacionClave = confirmarClave,
+                    rol = rol,
+                    empresaId = if (rol == "EJECUTIVO") empresaId else null
+                )
+            )
+            _uiState.value = result.fold(
+                onSuccess = { RegistroUiState.Success(it) },
+                onFailure = { RegistroUiState.Error(it.message ?: "Error de conexión") }
+            )
+        }
+    }
+
+    fun nuevoIntento() {
+        _uiState.value = RegistroUiState.Idle
+    }
 
     fun validateRut(rut: String): Boolean {
         return if (rut.isBlank()) {
@@ -260,5 +333,6 @@ class RegistroViewModel(
         _comunaError.value = null
         _claveError.value = null
         _confirmarClaveError.value = null
+        _empresaError.value = null
     }
 }

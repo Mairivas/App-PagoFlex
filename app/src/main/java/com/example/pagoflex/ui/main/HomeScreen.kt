@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Report
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +61,7 @@ import com.example.pagoflex.avisos.AvisosPrefs
 import com.example.pagoflex.avisos.AvisosWorker
 import com.example.pagoflex.data.Session
 import com.example.pagoflex.data.repository.TokenDataStore
+import com.example.pagoflex.ui.registro.RegistroScreen
 import com.example.pagoflex.ui.agente.BandejaScreen
 import com.example.pagoflex.ui.ejecutivo.CobranzaScreen
 import com.example.pagoflex.ui.ejecutivo.EmpresaCompromisosScreen
@@ -87,7 +89,10 @@ private val DESTINOS_USUARIO = listOf(
     Destino("avisos", "Avisos", Icons.Filled.Notifications)
 )
 
-private val DESTINOS_AGENTE = listOf(Destino("bandeja", "Bandeja", Icons.Filled.Inbox))
+private val DESTINOS_AGENTE = listOf(
+    Destino("bandeja", "Bandeja", Icons.Filled.Inbox),
+    Destino("crear_cuenta", "Crear cuenta", Icons.Filled.PersonAdd)
+)
 
 private val DESTINOS_EJECUTIVO = listOf(
     Destino("emp_compromisos", "Compromisos", Icons.Filled.List),
@@ -228,6 +233,7 @@ fun HomeScreen(raiz: NavController, vm: AppViewModel = viewModel()) {
             composable("comprobante/{id}", idArg) { ComprobanteScreen(vm, it.arguments?.getLong("id") ?: 0L) }
             composable("reportar/{id}", idArg) { ReportarScreen(vm, nav, it.arguments?.getLong("id") ?: 0L) }
             composable("bandeja") { BandejaScreen(vm) }
+            composable("crear_cuenta") { RegistroScreen(nav, paraAgente = true) }
             composable("emp_compromisos") { EmpresaCompromisosScreen(vm, nav) }
             composable("emp_detalle/{id}", idArg) { EmpresaDetalleScreen(vm, nav, it.arguments?.getLong("id") ?: 0L) }
             composable("emp_registrar") { RegistrarScreen(vm) }

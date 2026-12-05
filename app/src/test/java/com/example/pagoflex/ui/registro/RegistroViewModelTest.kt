@@ -2,7 +2,10 @@ package com.example.pagoflex.ui.registro
 
 import com.example.pagoflex.data.repository.AuthRepository
 import com.example.pagoflex.data.remote.dto.RegistroResponse
+import com.example.pagoflex.data.remote.dto.CrearCuentaRequest
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.slot
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -170,5 +173,54 @@ class RegistroViewModelTest {
     @Test
     fun `validateTelefono que no empieza con 9 retorna false`() = runTest {
         assertFalse(viewModel.validateTelefono("812345678"))
+    }
+
+    @Test
+    fun `crearCuenta de ejecutivo sin empresa no llama al repositorio`() = runTest {
+        viewModel.crearCuenta("15.345.678-K", "Paula", "Saavedra", "paula@correo.cl", "912345678", 1L, "Clave123!", "Clave123!", "EJECUTIVO", null)
+
+        assertEquals(RegistroUiState.Idle, viewModel.uiState.value)
+        assertEquals("Seleccione la empresa del ejecutivo", viewModel.empresaError.value)
+        coVerify(exactly = 0) { authRepository.crearCuenta(any()) }
+    }
+
+    @Test
+    fun `crearCuenta de ejecutivo envia el rol y la empresa`() = runTest {
+        val respuesta = RegistroResponse(2L, "15.345.678-K", "Paula", "Saavedra", "paula@correo.cl", null, "Santiago", "EJECUTIVO")
+        val enviado = slot<CrearCuentaRequest>()
+        coEvery { authRepository.crearCuenta(capture(enviado)) } returns kotlin.Result.success(respuesta)
+
+        viewModel.crearCuenta("15.345.678-K", "Paula", "Saavedra", "paula@correo.cl", "912345678", 1L, "Clave123!", "Clave123!", "EJECUTIVO", 3L)
+
+        assertTrue(viewModel.uiState.value is RegistroUiState.Success)
+        assertEquals("EJECUTIVO", enviado.captured.rol)
+        assertEquals(3L, enviado.captured.empresaId)
+    }
+
+    @Test
+    fun `crearCuenta de cliente no envia empresa`() = runTest {
+        val respuesta = RegistroResponse(3L, "15.345.678-K", "Luis", "Muñoz", "luis@correo.cl", null, "Santiago", "USUARIO")
+        val enviado = slot<CrearCuentaRequest>()
+        coEvery { authRepository.crearCuenta(capture(enviado)) } returns kotlin.Result.success(respuesta)
+
+        viewModel.crearCuenta("15.345.678-K", "Luis", "Muñoz", "luis@correo.cl", "912345678", 1L, "Clave123!", "Clave123!", "USUARIO", 3L)
+
+        assertEquals("USUARIO", enviado.captured.rol)
+        assertNull(enviado.captured.empresaId)
+    }
+
+    @Test
+    fun `crearCuenta con error del servidor muestra el mensaje`() = runTest {
+        coEvery { authRepository.crearCuenta(any()) } returns kotlin.Result.failure(Exception("Ya existe un usuario con ese correo"))
+
+        viewModel.crearCuenta("15.345.678-K", "Luis", "Muñoz", "luis@correo.cl", "912345678", 1L, "Clave123!", "Clave123!", "USUARIO", null)
+
+        assertEquals(RegistroUiState.Error("Ya existe un usuario con ese correo"), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `validateEmpresa de cliente no exige empresa`() = runTest {
+        assertTrue(viewModel.validateEmpresa("USUARIO", null))
+        assertNull(viewModel.empresaError.value)
     }
 }

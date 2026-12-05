@@ -1,6 +1,8 @@
 package com.example.pagoflex.data.remote
 
 import com.example.pagoflex.data.remote.dto.ComunaDto
+import com.example.pagoflex.data.remote.dto.CrearCuentaRequest
+import com.example.pagoflex.data.remote.dto.EmpresaDto
 import com.example.pagoflex.data.remote.dto.LoginRequest
 import com.example.pagoflex.data.remote.dto.LoginResponse
 import com.example.pagoflex.data.remote.dto.RegistroRequest
@@ -19,4 +21,10 @@ interface AuthApi {
 
     @GET("api/comunas")
     suspend fun comunas(): Response<List<ComunaDto>>
+
+    @POST("api/usuarios/cuentas")
+    suspend fun crearCuenta(@Body request: CrearCuentaRequest): Response<RegistroResponse>
+
+    @GET("api/compromisos/empresas")
+    suspend fun empresas(): Response<List<EmpresaDto>>
 }

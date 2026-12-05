@@ -1,5 +1,11 @@
 package com.example.pagoflex.ui.registro
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.filled.Business
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.platform.LocalContext
+import com.example.pagoflex.data.remote.dto.EmpresaDto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,6 +82,7 @@ import com.example.pagoflex.ui.theme.Ink600
 @Composable
 fun RegistroScreen(
     navController: NavController,
+    paraAgente: Boolean = false,
     viewModel: RegistroViewModel = viewModel(factory = RegistroViewModelFactory())
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,15 +108,37 @@ fun RegistroScreen(
     var showConfirmarClave by remember { mutableStateOf(false) }
 
     val comunas by viewModel.comunas.collectAsStateWithLifecycle()
+    val empresas by viewModel.empresas.collectAsStateWithLifecycle()
+    val empresaError by viewModel.empresaError.collectAsStateWithLifecycle()
+    var rol by remember { mutableStateOf("USUARIO") }
+    var empresa by remember { mutableStateOf<EmpresaDto?>(null) }
+    var empresaMenu by remember { mutableStateOf(false) }
+    val contexto = LocalContext.current
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.cargarComunas()
+        if (paraAgente) viewModel.cargarEmpresas()
     }
 
     androidx.compose.runtime.LaunchedEffect(uiState) {
         when (uiState) {
             is RegistroUiState.Success -> {
-                navController.navigate("login") { popUpTo("registro") { inclusive = true } }
+                if (paraAgente) {
+                    val creada = (uiState as RegistroUiState.Success).response
+                    Toast.makeText(contexto, "Cuenta creada para ${creada.correo}", Toast.LENGTH_LONG).show()
+                    rut = ""
+                    nombres = ""
+                    apellidos = ""
+                    correo = ""
+                    telefono = ""
+                    comuna = null
+                    clave = ""
+                    confirmarClave = ""
+                    empresa = null
+                    viewModel.nuevoIntento()
+                } else {
+                    navController.navigate("login") { popUpTo("registro") { inclusive = true } }
+                }
             }
             is RegistroUiState.Error -> {
             }
@@ -166,12 +195,72 @@ fun RegistroScreen(
                     )
 
                     Text(
-                        text = "Cree su cuenta de usuario final",
+                        text = if (paraAgente) "Cree una cuenta de cliente o de ejecutivo" else "Cree su cuenta de usuario final",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
 
                     Spacer(modifier = Modifier.height(20.dp))
+
+                    if (paraAgente) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = rol == "USUARIO",
+                                onClick = { rol = "USUARIO" },
+                                label = { Text("Cliente") }
+                            )
+                            FilterChip(
+                                selected = rol == "EJECUTIVO",
+                                onClick = { rol = "EJECUTIVO" },
+                                label = { Text("Ejecutivo") }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        AnimatedVisibility(visible = rol == "EJECUTIVO") {
+                            Column {
+                                ExposedDropdownMenuBox(
+                                    expanded = empresaMenu,
+                                    onExpandedChange = { empresaMenu = !empresaMenu }
+                                ) {
+                                    OutlinedTextField(
+                                        value = empresa?.nombre ?: "",
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("Empresa del ejecutivo") },
+                                        leadingIcon = { Icon(Icons.Filled.Business, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)) },
+                                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = empresaMenu) },
+                                        singleLine = true,
+                                        isError = empresaError != null,
+                                        colors = textFieldColors(),
+                                        modifier = Modifier
+                                            .menuAnchor()
+                                            .fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = empresaMenu,
+                                        onDismissRequest = { empresaMenu = false }
+                                    ) {
+                                        empresas.forEach { opcion ->
+                                            DropdownMenuItem(
+                                                text = { Text(opcion.nombre) },
+                                                onClick = {
+                                                    empresa = opcion
+                                                    empresaMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (empresaError != null) errorText(empresaError as String) else Spacer(modifier = Modifier.height(12.dp))
+                            }
+                        }
+                    }
 
                     OutlinedTextField(
                         value = rut,
@@ -356,16 +445,31 @@ fun RegistroScreen(
 
                     Button(
                         onClick = {
-                            viewModel.registro(
-                                rut = rut,
-                                nombres = nombres,
-                                apellidos = apellidos,
-                                correo = correo,
-                                telefono = telefono,
-                                comunaId = comuna?.id,
-                                clave = clave,
-                                confirmarClave = confirmarClave
-                            )
+                            if (paraAgente) {
+                                viewModel.crearCuenta(
+                                    rut = rut,
+                                    nombres = nombres,
+                                    apellidos = apellidos,
+                                    correo = correo,
+                                    telefono = telefono,
+                                    comunaId = comuna?.id,
+                                    clave = clave,
+                                    confirmarClave = confirmarClave,
+                                    rol = rol,
+                                    empresaId = empresa?.id
+                                )
+                            } else {
+                                viewModel.registro(
+                                    rut = rut,
+                                    nombres = nombres,
+                                    apellidos = apellidos,
+                                    correo = correo,
+                                    telefono = telefono,
+                                    comunaId = comuna?.id,
+                                    clave = clave,
+                                    confirmarClave = confirmarClave
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = uiState !is RegistroUiState.Loading,
@@ -382,32 +486,34 @@ fun RegistroScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         } else {
-                            Text("Registrarse", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (paraAgente) "Crear cuenta" else "Registrarse", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (!paraAgente) {
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "¿Ya tiene cuenta? ",
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
-                        Text(
-                            text = "Inicie sesión",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .paddingFromBaseline(top = 4.dp, bottom = 4.dp)
-                                .wrapContentSize(align = Alignment.Center)
-                                .clickable { navController.navigate("login") { popUpTo("registro") { inclusive = true } } }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "¿Ya tiene cuenta? ",
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                            Text(
+                                text = "Inicie sesión",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .paddingFromBaseline(top = 4.dp, bottom = 4.dp)
+                                    .wrapContentSize(align = Alignment.Center)
+                                    .clickable { navController.navigate("login") { popUpTo("registro") { inclusive = true } } }
+                            )
+                        }
                     }
                 }
             }

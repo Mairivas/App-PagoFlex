@@ -2,6 +2,8 @@ package com.example.pagoflex.data.repository
 
 import com.example.pagoflex.data.remote.ApiModule
 import com.example.pagoflex.data.remote.AuthApi
+import com.example.pagoflex.data.remote.dto.CrearCuentaRequest
+import com.example.pagoflex.data.remote.dto.EmpresaDto
 import com.example.pagoflex.data.remote.dto.ComunaDto
 import com.example.pagoflex.data.remote.dto.LoginRequest
 import com.example.pagoflex.data.remote.dto.LoginResponse
@@ -60,6 +62,36 @@ class AuthRepository(
                 response.body()?.let { Result.success(it) } ?: Result.failure(Exception("Respuesta vacía"))
             } else {
                 Result.failure(Exception(mensajeServidor(response.errorBody()?.string())))
+            }
+        } catch (e: IOException) {
+            Result.failure(Exception(MENSAJE_SIN_CONEXION))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun crearCuenta(request: CrearCuentaRequest): Result<RegistroResponse> = withContext(dispatcher) {
+        try {
+            val response = authApi.crearCuenta(request)
+            if (response.isSuccessful) {
+                response.body()?.let { Result.success(it) } ?: Result.failure(Exception("Respuesta vacía"))
+            } else {
+                Result.failure(Exception(mensajeServidor(response.errorBody()?.string())))
+            }
+        } catch (e: IOException) {
+            Result.failure(Exception(MENSAJE_SIN_CONEXION))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun empresas(): Result<List<EmpresaDto>> = withContext(dispatcher) {
+        try {
+            val response = authApi.empresas()
+            if (response.isSuccessful) {
+                Result.success(response.body().orEmpty())
+            } else {
+                Result.failure(Exception("No pudimos cargar las empresas. Intenta de nuevo."))
             }
         } catch (e: IOException) {
             Result.failure(Exception(MENSAJE_SIN_CONEXION))

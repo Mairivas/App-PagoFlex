@@ -37,6 +37,26 @@ data class RegistroRequest(
 )
 
 @Serializable
+data class CrearCuentaRequest(
+    val rut: String,
+    val nombres: String,
+    val apellidos: String,
+    val correo: String,
+    val telefono: String,
+    val comunaId: Long,
+    val clave: String,
+    val confirmacionClave: String,
+    val rol: String,
+    val empresaId: Long?
+)
+
+@Serializable
+data class EmpresaDto(
+    val id: Long,
+    val nombre: String
+)
+
+@Serializable
 data class RegistroResponse(
     val id: Long,
     val rut: String,
