@@ -18,21 +18,22 @@ Kotlin, Jetpack Compose (Material 3), MVVM, Coroutines y Flow, Navigation Compos
 
 ## Funcionalidades
 
-Acceso: splash, login, registro de usuario final (RUT con dígito verificador, comuna desde la API), cierre de sesión y perfil (foto desde cámara o galería, editar nombres y apellidos, cambiar clave).
+Acceso: splash, login, registro de usuario final (RUT con dígito verificador, comuna desde la API), recuperación de clave con un código enviado por correo, cierre de sesión y perfil (foto desde cámara o galería, editar nombres y apellidos, cambiar clave).
 
 Usuario final
 - Inicio: total por pagar del mes, próximo vencimiento, compromisos vencidos, hora de actualización, indicador de cumplimiento con su categoría y tarjeta de UF y dólar (mindicador.cl, tiempo de espera de 5 s, si falla muestra "no disponibles" sin bloquear nada).
-- Compromisos de todas las empresas, filtros por estado, detalle con folio, monto, recargo, días de atraso y total, reporte asociado.
+- Compromisos de todas las empresas, filtros por estado, detalle con folio, monto, recargo, días de atraso y total, reporte asociado. El detalle y la pantalla de pago muestran también el total en UF del día (mindicador.cl).
 - Pago con confirmación y opción de cancelar; medio de pago opcional (pago directo, tarjeta o transferencia con validación visual de los datos, que no se guardan). Comprobante con número único y RUT parcialmente oculto.
 - Historial de pagos con filtros por empresa y período.
 - Reportar un problema con un compromiso (motivos de la lista, comentario, foto desde cámara o galería) y ver el estado y la respuesta en Mis reportes.
 - Avisos de vencimiento: 1, 3 o 5 días de anticipación o desactivados, notificación local con WorkManager (sin avisos entre 22:00 y 08:00).
 
 Agente PagoFlex
-- Bandeja de reportes con filtro por estado, paginación y marca de atrasado (más de 2 días hábiles abierto), tomar un reporte y resolverlo con respuesta obligatoria.
+- Bandeja de reportes con filtro por estado, paginación y marca de atrasado (más de 2 días hábiles abierto), tomar un reporte y resolverlo con respuesta obligatoria. El detalle muestra la foto adjunta por el usuario.
+- Crear cuentas de cliente o de ejecutivo, eligiendo la empresa del ejecutivo. El registro público solo crea clientes.
 
 Ejecutivo de empresa
-- Compromisos de su empresa con filtros por estado y mes, detalle, anulación con motivo, registro de compromisos por RUT y resumen de cobranza del mes.
+- Compromisos de su empresa con filtros por estado y mes, detalle, anulación con motivo, registro de compromisos por RUT y resumen de cobranza del mes. En un compromiso en revisión ve el reporte del usuario con su foto (solo lectura).
 
 ## Endpoints que consume
 
@@ -41,14 +42,17 @@ Todos pasan por el API Gateway (puerto 8080).
 | Método | Ruta | Servicio |
 |---|---|---|
 | POST | `/api/auth/login`, `/api/auth/registro` | auth-service |
+| POST | `/api/auth/recuperar-clave/solicitud`, `/api/auth/recuperar-clave/confirmacion` | auth-service |
 | GET | `/api/comunas` | auth-service |
 | GET, PUT | `/api/usuarios/perfil` | auth-service |
-| POST | `/api/usuarios/cambiar-clave` | auth-service |
-| GET | `/api/compromisos`, `/api/compromisos/resumen`, `/api/compromisos/cobranza`, `/api/compromisos/{id}` | compromisos-service |
+| POST | `/api/usuarios/cambiar-clave`, `/api/usuarios/cuentas` | auth-service |
+| GET | `/api/compromisos`, `/api/compromisos/resumen`, `/api/compromisos/cobranza`, `/api/compromisos/empresas`, `/api/compromisos/{id}` | compromisos-service |
 | POST | `/api/compromisos`, `/api/compromisos/{id}/anular` | compromisos-service |
 | POST, GET | `/api/pagos`, `/api/pagos`, `/api/pagos/{id}`, `/api/pagos/cumplimiento` | pagos-service |
 | POST, GET | `/api/reportes` | soporte-service |
 | PUT | `/api/reportes/{id}/tomar`, `/api/reportes/{id}/resolver` | soporte-service |
+| GET | `/api/reportes/compromiso/{id}` | soporte-service |
+| PUT, GET | `/api/reportes/{id}/evidencia` | soporte-service |
 
 API externa: `GET https://mindicador.cl/api` (UF y dólar del día), llamada directa desde la app.
 
