@@ -1,6 +1,6 @@
 # PagoFlex - App Android
 
-Aplicación móvil de PagoFlex (DSY1105, Evaluación Sumativa 3, DUOC UC): permite a las personas ver y pagar sus compromisos de pago de distintas empresas, a los agentes gestionar reportes de problemas y a los ejecutivos de empresa administrar los compromisos de su empresa.
+Aplicación móvil de PagoFlex (DSY1105, DUOC UC): permite a las personas ver y pagar sus compromisos de pago de distintas empresas, a los agentes gestionar reportes de problemas y a los ejecutivos de empresa administrar los compromisos de su empresa.
 
 ## Integrantes
 
