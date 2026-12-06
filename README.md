@@ -81,7 +81,8 @@ Cada ejecutivo solo ve los compromisos de su empresa; los compromisos de Camila 
 
 ## APK firmado y .jks
 
-Se entregan en el ZIP de entregables: `app-release.apk`, `app-release.aab` y `pagoflex-release.jks` (alias `pagoflex`).
+- APK firmado: [`release/app-release.apk`](release/app-release.apk) en este repositorio. Apunta a `http://10.0.2.2:8080/`, por lo que se prueba en un emulador en el mismo PC de los microservicios; para un teléfono físico ver el paso 3 de Cómo ejecutar.
+- El archivo `pagoflex-release.jks` (alias `pagoflex`) se ubica en la raíz del proyecto `App`. Se entrega en el ZIP de entregables junto al `.apk` y el `.aab`, y no se publica en GitHub por seguridad.
 
 Certificado generado con `keytool` (almacén `pagoflex-release.jks`, alias `pagoflex`, RSA 2048, validez 10.000 días):
 
@@ -90,7 +91,7 @@ Propietario: CN=PagoFlex, OU=DSY1105, O=DUOC UC, L=Santiago, C=CL
 Huella SHA-256: 88:74:01:B2:4B:C2:2C:53:A2:FB:8C:36:2B:B9:55:69:F4:C9:E5:1A:A8:F3:85:49:B8:1D:EB:76:B3:B4:15:46
 ```
 
-Generación: `./gradlew assembleRelease bundleRelease` con `signingConfigs.release` en `app/build.gradle.kts`. La firma del `.aab` (META-INF/PAGOFLEX.RSA) y la del `.apk` (esquema v2/v3) usan esta misma huella.
+Generación: `./gradlew assembleRelease bundleRelease` con `signingConfigs.release` en `app/build.gradle.kts`. La firma del `.aab` (META-INF/PAGOFLEX.RSA) y la del `.apk` (esquema v2) usan esta misma huella.
 
 Verificación del APK: `apksigner verify --verbose --print-certs app-release.apk`.
 
